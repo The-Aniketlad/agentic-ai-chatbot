@@ -1,11 +1,9 @@
 "use client";
 
-import React from "react";
-import { createAvatar } from "@bible-strong/avatar-react";
+import React, { useMemo } from "react";
+import { Avatar } from "@bible-strong/avatar-react";
 import "@bible-strong/avatar-react/styles.css";
 import definition from "./astra.avatar.json";
-
-const ExportedAvatar = createAvatar(definition);
 
 export interface AstraAvatarInnerProps {
   size?: number | string;
@@ -51,6 +49,7 @@ export interface AstraAvatarInnerProps {
     | "shy-downward"
     | "angry-brows"
     | "uneasy-left";
+  bodyColor?: string;
   className?: string;
   onClick?: () => void;
 }
@@ -59,9 +58,24 @@ export default function AstraAvatarInner({
   size = 28,
   animation = "idle",
   expression,
+  bodyColor,
   className = "",
   onClick,
 }: AstraAvatarInnerProps) {
+  const currentDef = useMemo(() => {
+    if (!bodyColor || bodyColor.toLowerCase() === (definition.colors?.body || "").toLowerCase()) {
+      return definition;
+    }
+    const customized = {
+      ...definition,
+      colors: {
+        ...definition.colors,
+        body: bodyColor,
+      },
+    };
+    return customized;
+  }, [bodyColor]);
+
   return (
     <div
       onClick={onClick}
@@ -69,8 +83,9 @@ export default function AstraAvatarInner({
       style={{ width: size, height: size }}
       title="Astra AI"
     >
-      <ExportedAvatar
-        {...(expression ? { expression } : { animation })}
+      <Avatar
+        definition={currentDef as any}
+        {...(expression ? { expression: expression as any } : { animation: animation as any })}
         size="100%"
         ariaLabel="Astra Avatar"
       />

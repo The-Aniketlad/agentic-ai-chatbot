@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import FluidOrb from "@/components/ui/fluid-orb";
 import {
   BotIcon,
@@ -44,6 +44,10 @@ import {
 } from "@/components/ui/skeleton";
 import { ChatContextMenu } from "@/components/ui/chat-context-menu";
 import { AstraAvatar } from "@/components/ui/astra-avatar";
+import { Artifact, extractArtifacts } from "@/lib/artifact-parser";
+import { ArtifactCard } from "@/components/ui/artifact-card";
+import { ArtifactCanvas } from "@/components/ui/artifact-canvas";
+import { ResizableDivider } from "@/components/ui/resizable-divider";
 
 export type Message = {
   role: "user" | "assistant";
@@ -195,6 +199,67 @@ export default function Home() {
   const heroSendIconRef = useRef<ArrowUpIconHandle>(null);
   const footerSendIconRef = useRef<ArrowUpIconHandle>(null);
   const typingTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Live Artifacts Canvas State
+  const [activeArtifact, setActiveArtifact] = useState<Artifact | null>(null);
+  const [isCanvasOpen, setIsCanvasOpen] = useState(false);
+  const [splitWidthPercent, setSplitWidthPercent] = useState<number>(54);
+  const [isDraggingSplitter, setIsDraggingSplitter] = useState(false);
+
+  const workAreaRef = useRef<HTMLDivElement>(null);
+  const activeArtifactRef = useRef<Artifact | null>(null);
+  activeArtifactRef.current = activeArtifact;
+  const isCanvasOpenRef = useRef(false);
+  isCanvasOpenRef.current = isCanvasOpen;
+
+  // Auto-open artifacts EVERY TIME code/artifacts are generated + live sync while streaming
+  useEffect(() => {
+    if (!messages || messages.length === 0) {
+      setIsCanvasOpen(false);
+      setActiveArtifact(null);
+      return;
+    }
+
+    const lastMsg = messages[messages.length - 1];
+    if (lastMsg.role === "assistant" && lastMsg.content) {
+      const arts = extractArtifacts(lastMsg.content, messages.length - 1);
+      if (arts.length > 0) {
+        // 1. If an artifact from this message is currently open, keep its code in sync with streaming!
+        const currentActive = activeArtifactRef.current;
+        if (currentActive && isCanvasOpenRef.current) {
+          const matching = arts.find((a) => a.id === currentActive.id);
+          if (matching) {
+            if (matching.code !== currentActive.code || matching.title !== currentActive.title) {
+              setActiveArtifact(matching);
+            }
+            return;
+          }
+        }
+
+        // 2. Select the primary substantive artifact and ALWAYS auto-open the Canvas preview!
+        const primaryArt = arts.reduce((best, curr) => {
+          if (curr.previewable && !best.previewable) return curr;
+          if (!curr.previewable && best.previewable) return best;
+          return curr.lineCount > best.lineCount ? curr : best;
+        }, arts[0]);
+
+        setActiveArtifact(primaryArt);
+        setIsCanvasOpen(true);
+      }
+    }
+  }, [messages]);
+
+  // Collect all artifacts in the active conversation
+  const currentSessionArtifacts = useMemo(() => {
+    if (!messages || messages.length === 0) return [];
+    const all: Artifact[] = [];
+    messages.forEach((m, idx) => {
+      if (m.role === "assistant") {
+        all.push(...extractArtifacts(m.content, idx));
+      }
+    });
+    return all;
+  }, [messages]);
 
   // Handle adding new files and auto-extracting text & previews (PDFs, docs, images, code)
   async function handleFilesChange(newFiles: File[]) {
@@ -731,6 +796,8 @@ export default function Home() {
     setInput("");
     setAttachedFiles([]);
     setIsFileUploadOpen(false);
+    setIsCanvasOpen(false);
+    setActiveArtifact(null);
     if (typeof window !== "undefined") {
       localStorage.setItem("astra_active_session_id", "new");
       localStorage.removeItem("astra_chat_history");
@@ -1317,8 +1384,22 @@ export default function Home() {
         </div>
       </aside>
 
-      {/* 2. Main Content Area */}
-      <div className="flex-1 flex flex-col h-full relative overflow-hidden z-10">
+      {/* 2. Main Work Area (Chat + Split Live Canvas) */}
+      <div
+        ref={workAreaRef}
+        className="flex-1 flex flex-row h-full relative overflow-hidden z-10"
+      >
+        {/* Left Column: Chat Area (Adjusts width when canvas is open) */}
+        <div
+          className={`flex flex-col h-full relative overflow-hidden min-w-0 ${
+            isDraggingSplitter
+              ? "transition-none select-none pointer-events-none"
+              : "transition-[width] duration-200"
+          }`}
+          style={{
+            width: isCanvasOpen && activeArtifact ? `calc(${splitWidthPercent}% - 6px)` : "100%",
+          }}
+        >
         {/* Top Header (Floating, no background rectangle bar) */}
         <header className="flex items-center justify-between px-4 py-3 bg-transparent z-20">
           <div className="flex items-center gap-3">
@@ -1799,7 +1880,7 @@ export default function Home() {
                               }
                             : undefined
                         }
-                        className={`max-w-[88%] md:max-w-[82%] rounded-2xl whitespace-pre-wrap ${
+                        className={`max-w-[88%] md:max-w-[82%] rounded-2xl ${
                           fontDensity === "compact"
                             ? "px-3.5 py-2 text-[13px] leading-snug"
                             : fontDensity === "spacious"
@@ -1807,7 +1888,7 @@ export default function Home() {
                             : "px-4 py-3 text-sm leading-relaxed"
                         } ${
                           msg.role === "user"
-                            ? "text-white rounded-br-sm"
+                            ? "text-white rounded-br-sm whitespace-pre-wrap"
                             : `${
                                 isDark
                                   ? "bg-[#140e24]/80 border-purple-500/20 text-[#ede8f5]"
@@ -1815,7 +1896,41 @@ export default function Home() {
                               } border backdrop-blur-md rounded-bl-sm shadow-md`
                         }`}
                       >
-                        {msg.content}
+                        {msg.role === "assistant" ? (
+                          (() => {
+                            const artifacts = extractArtifacts(msg.content, idx);
+                            if (artifacts.length === 0) {
+                              return <div className="whitespace-pre-wrap">{msg.content}</div>;
+                            }
+                            // Strip code blocks from prose text
+                            const cleanText = msg.content
+                              .replace(/```[a-zA-Z0-9_-]*\n[\s\S]*?```/g, "")
+                              .trim();
+
+                            return (
+                              <div className="space-y-2.5">
+                                {cleanText && (
+                                  <div className="whitespace-pre-wrap leading-relaxed">{cleanText}</div>
+                                )}
+                                {artifacts.map((art) => (
+                                  <ArtifactCard
+                                    key={art.id}
+                                    artifact={art}
+                                    onOpenCanvas={(selected) => {
+                                      setActiveArtifact(selected);
+                                      setIsCanvasOpen(true);
+                                    }}
+                                    isActiveInCanvas={isCanvasOpen && activeArtifact?.id === art.id}
+                                    isDark={isDark}
+                                    accentColor={accentColor}
+                                  />
+                                ))}
+                              </div>
+                            );
+                          })()
+                        ) : (
+                          msg.content
+                        )}
                       </div>
                     )}
                   </div>
@@ -2020,6 +2135,56 @@ export default function Home() {
               </div>
             </div>
           </footer>
+        )}
+        </div>
+
+        {/* Desktop Split-Screen Resizable Divider */}
+        {isCanvasOpen && activeArtifact && (
+          <ResizableDivider
+            containerRef={workAreaRef}
+            onResize={setSplitWidthPercent}
+            isDark={isDark}
+            accentColor={accentColor}
+            onReset={() => setSplitWidthPercent(54)}
+            onDragStateChange={setIsDraggingSplitter}
+          />
+        )}
+
+        {/* Desktop Split Canvas Column */}
+        {isCanvasOpen && activeArtifact && (
+          <div
+            className={`hidden lg:flex flex-col h-full relative overflow-hidden shrink-0 ${
+              isDraggingSplitter
+                ? "transition-none select-none pointer-events-none"
+                : "transition-[width] duration-200"
+            }`}
+            style={{ width: `calc(${100 - splitWidthPercent}% - 6px)` }}
+          >
+            <ArtifactCanvas
+              artifact={activeArtifact}
+              isOpen={isCanvasOpen}
+              onClose={() => setIsCanvasOpen(false)}
+              isDark={isDark}
+              accentColor={accentColor}
+              allArtifacts={currentSessionArtifacts}
+              onSelectArtifact={(art) => setActiveArtifact(art)}
+            />
+          </div>
+        )}
+
+        {/* Mobile Full-Screen Artifact Canvas Drawer (< 1024px) */}
+        {isCanvasOpen && activeArtifact && (
+          <div className="lg:hidden fixed inset-0 z-[1000] bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
+            <ArtifactCanvas
+              artifact={activeArtifact}
+              isOpen={isCanvasOpen}
+              onClose={() => setIsCanvasOpen(false)}
+              isDark={isDark}
+              accentColor={accentColor}
+              allArtifacts={currentSessionArtifacts}
+              onSelectArtifact={(art) => setActiveArtifact(art)}
+            />
+          </div>
         )}
 
         {/* File Upload Card Modal (Portaled outside, opens upwards) */}

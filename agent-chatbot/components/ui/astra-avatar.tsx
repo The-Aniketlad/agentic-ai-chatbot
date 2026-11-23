@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
 import dynamic from "next/dynamic";
 
 const AstraAvatarInner = dynamic(() => import("./astra-avatar-inner"), {
@@ -61,6 +61,7 @@ export interface AstraAvatarProps {
   size?: number | string;
   animation?: AstraAvatarAnimation;
   expression?: AstraAvatarExpression;
+  bodyColor?: string;
   className?: string;
 }
 
@@ -68,6 +69,7 @@ export function AstraAvatar({
   size = 28,
   animation = "idle",
   expression,
+  bodyColor,
   className = "",
 }: AstraAvatarProps) {
   return (
@@ -76,9 +78,9 @@ export function AstraAvatar({
         size={size}
         animation={animation}
         expression={expression}
+        bodyColor={bodyColor}
         className={className}
       />
     </div>
   );
 }
-

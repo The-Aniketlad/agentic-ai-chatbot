@@ -9,6 +9,12 @@ import {
   UserRoundCogIcon,
   KeyboardIcon,
 } from "@animateicons/react/lucide";
+import { UserAvatar } from "./user-avatar";
+import {
+  AccountSettingsModal,
+  UserProfileData,
+  DEFAULT_USER_PROFILE,
+} from "./account-settings-modal";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -27,8 +33,8 @@ interface AccountSettingsDropdownProps {
 export function AccountSettingsDropdown({
   isDark,
   accentColor = "#a855f7",
-  userName,
-  userDomain,
+  userName = "Aniket Lad",
+  userDomain = "developer",
   onOpenApiKeys,
   onOpenResponseSettings,
   onOpenPersonalization,
@@ -37,6 +43,14 @@ export function AccountSettingsDropdown({
 }: AccountSettingsDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+
+  const [profile, setProfile] = useState<UserProfileData>({
+    ...DEFAULT_USER_PROFILE,
+    name: userName || "Aniket Lad",
+    role: (userDomain.toUpperCase() as UserProfileData["role"]) || "DEVELOPER",
+  });
+
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const boltIconRef = useRef<{ startAnimation: () => void; stopAnimation: () => void } | null>(null);
@@ -49,17 +63,24 @@ export function AccountSettingsDropdown({
 
   useEffect(() => {
     setMounted(true);
+    try {
+      const stored = localStorage.getItem("astra_user_profile");
+      if (stored) {
+        setProfile({ ...DEFAULT_USER_PROFILE, ...JSON.parse(stored) });
+      }
+    } catch (e) {
+      console.error("Error loading user profile", e);
+    }
   }, []);
 
   const updatePosition = () => {
     if (!triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const cardWidth = 272;
-    // Shift slightly to the right as requested, but ensure it never clips off-screen
+    const cardWidth = 276;
     const left = Math.max(16, Math.min(rect.left + 4, window.innerWidth - cardWidth - 16));
 
     setCoords({
-      top: rect.top - 10, // Places bottom 10px above the trigger button via translateY(-100%)
+      top: rect.top - 10,
       left,
       width: cardWidth,
     });
@@ -79,7 +100,7 @@ export function AccountSettingsDropdown({
     }
   }, [isOpen]);
 
-  // Click outside listener (safe across portal)
+  // Click outside listener
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       const target = event.target as Node;
@@ -103,7 +124,7 @@ export function AccountSettingsDropdown({
   // Escape key listener
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && isOpen) {
         setIsOpen(false);
       }
     }
@@ -117,7 +138,7 @@ export function AccountSettingsDropdown({
 
   return (
     <>
-      {/* Trigger Button inside Sidebar Footer */}
+      {/* 1. Original Default Trigger Button inside Sidebar Footer */}
       <button
         ref={triggerRef}
         type="button"
@@ -176,7 +197,7 @@ export function AccountSettingsDropdown({
         </svg>
       </button>
 
-      {/* Popover Dropdown (Portaled outside, opens upwards and slightly right) */}
+      {/* 2. Original Popover Dropdown (Portaled outside, opens upwards) */}
       {mounted && isOpen && coords &&
         createPortal(
           <div
@@ -192,49 +213,72 @@ export function AccountSettingsDropdown({
               borderColor: isDark ? `${accentColor}40` : undefined,
               boxShadow: isDark
                 ? `0 24px 60px rgba(0,0,0,0.85), 0 0 30px ${accentColor}25`
-                : undefined,
+                : "0 24px 60px rgba(85,45,145,0.2)",
             }}
             className={`rounded-2xl overflow-hidden shadow-2xl border origin-bottom-left animate-in fade-in-0 zoom-in-95 duration-200 ease-out p-1.5 ${
               isDark
                 ? "bg-[#130b24]/95 text-white backdrop-blur-2xl"
-                : "bg-white/95 border-purple-200 text-purple-950 shadow-[0_24px_60px_rgba(85,45,145,0.2)] backdrop-blur-2xl"
+                : "bg-white/95 border-purple-200 text-purple-950 backdrop-blur-2xl"
             }`}
           >
-            {/* Header: User Profile Details */}
-            <div
-              className={`p-2.5 rounded-xl flex items-center justify-between mb-1 ${
-                isDark ? "bg-purple-950/40 border border-purple-500/20" : "bg-purple-50/70 border border-purple-100"
+            {/* Header: User Profile Details (Clicking this card opens the new Account Settings / Avatar Module!) */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                setIsAccountModalOpen(true);
+              }}
+              className={`w-full p-2.5 rounded-xl flex items-center justify-between mb-1 text-left transition-all duration-200 cursor-pointer group/user border ${
+                isDark
+                  ? "bg-purple-950/40 hover:bg-purple-900/50 border-purple-500/20 hover:border-purple-500/50"
+                  : "bg-purple-50/70 hover:bg-purple-100/80 border-purple-100 hover:border-purple-300"
               }`}
+              title="Click to manage profile, 3D Nuboo avatar, and account"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-md uppercase transition-all duration-300"
-                  style={{
-                    background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`,
-                    boxShadow: `0 2px 10px ${accentColor}40`,
-                  }}
-                >
-                  {(userName || "Aniket Lad").trim().charAt(0) || "A"}
+                <div className="relative shrink-0">
+                  <UserAvatar
+                    type={profile.avatarType}
+                    photoUrl={profile.avatarPhoto}
+                    name={profile.name}
+                    size={32}
+                    expression={profile.nubooExpression}
+                    bodyColor={profile.nubooColor || "#a855f7"}
+                    accentColor={profile.nubooColor || accentColor}
+                  />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <p className="text-xs font-semibold truncate leading-tight">{userName || "Aniket Lad"}</p>
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <p className="text-xs font-semibold truncate leading-tight group-hover/user:text-purple-300 transition-colors">
+                      {profile.name}
+                    </p>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                   </div>
-                  <p className="text-[10px] opacity-60 truncate">Free Plan • v2.0</p>
+                  <p className="text-[10px] opacity-60 truncate">{profile.plan}</p>
                 </div>
               </div>
-              <span
-                className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded-md font-semibold tracking-wider border transition-all duration-300"
-                style={{
-                  borderColor: `${accentColor}40`,
-                  color: accentColor,
-                  backgroundColor: `${accentColor}18`,
-                }}
-              >
-                {userDomain || "Agentic"}
-              </span>
-            </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <span
+                  className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded-md font-semibold tracking-wider border transition-all duration-300"
+                  style={{
+                    borderColor: `${accentColor}40`,
+                    color: accentColor,
+                    backgroundColor: `${accentColor}18`,
+                  }}
+                >
+                  {profile.role}
+                </span>
+                <svg
+                  className="w-3.5 h-3.5 opacity-40 group-hover/user:opacity-100 group-hover/user:translate-x-0.5 transition-all text-purple-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                </svg>
+              </div>
+            </button>
 
             {/* Section Divider */}
             <div className={`h-px my-1 ${isDark ? "bg-purple-500/20" : "bg-purple-100"}`} />
@@ -262,28 +306,25 @@ export function AccountSettingsDropdown({
               >
                 <div className="flex items-center gap-2.5">
                   <div
-                    style={{
-                      backgroundColor: `${accentColor}18`,
-                      borderColor: `${accentColor}30`,
-                    }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover/item:scale-105"
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover/item:scale-105 ${
+                      isDark ? "bg-purple-500/15 text-purple-300" : "bg-purple-100 text-purple-700"
+                    }`}
                   >
                     <KeyRoundIcon
                       ref={keyIconRef}
                       size={16}
                       duration={1}
-                      color={accentColor}
+                      color={isDark ? "#c084fc" : "#7c3aed"}
                     />
                   </div>
                   <span>Custom API Keys</span>
                 </div>
                 <span
-                  style={{
-                    borderColor: `${accentColor}40`,
-                    color: accentColor,
-                    backgroundColor: `${accentColor}12`,
-                  }}
-                  className="text-[9px] font-mono px-1.5 py-0.5 rounded border"
+                  className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                    isDark
+                      ? "bg-purple-950/60 border-purple-500/30 text-purple-300"
+                      : "bg-purple-50 border-purple-200 text-purple-700"
+                  }`}
                 >
                   BYOK
                 </span>
@@ -306,34 +347,31 @@ export function AccountSettingsDropdown({
               >
                 <div className="flex items-center gap-2.5">
                   <div
-                    style={{
-                      backgroundColor: `${accentColor}18`,
-                      borderColor: `${accentColor}30`,
-                    }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover/item:scale-105"
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover/item:scale-105 ${
+                      isDark ? "bg-purple-500/15 text-purple-300" : "bg-purple-100 text-purple-700"
+                    }`}
                   >
                     <SlidersHorizontalIcon
                       ref={sliderIconRef}
                       size={16}
                       duration={1}
-                      color={accentColor}
+                      color={isDark ? "#c084fc" : "#7c3aed"}
                     />
                   </div>
                   <span>AI Response Settings</span>
                 </div>
                 <span
-                  style={{
-                    borderColor: `${accentColor}40`,
-                    color: accentColor,
-                    backgroundColor: `${accentColor}12`,
-                  }}
-                  className="text-[9px] font-mono px-1.5 py-0.5 rounded border"
+                  className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                    isDark
+                      ? "bg-purple-950/60 border-purple-500/30 text-purple-300"
+                      : "bg-purple-50 border-purple-200 text-purple-700"
+                  }`}
                 >
                   Style
                 </span>
               </button>
 
-              {/* 3. Appearance & Performance */}
+              {/* 3. Appearance & Personalization */}
               <button
                 type="button"
                 onClick={() => {
@@ -350,28 +388,25 @@ export function AccountSettingsDropdown({
               >
                 <div className="flex items-center gap-2.5">
                   <div
-                    style={{
-                      backgroundColor: `${accentColor}18`,
-                      borderColor: `${accentColor}30`,
-                    }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover/item:scale-105"
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover/item:scale-105 ${
+                      isDark ? "bg-purple-500/15 text-purple-300" : "bg-purple-100 text-purple-700"
+                    }`}
                   >
                     <UserRoundCogIcon
                       ref={appearIconRef}
                       size={16}
                       duration={1}
-                      color={accentColor}
+                      color={isDark ? "#c084fc" : "#7c3aed"}
                     />
                   </div>
                   <span>Appearance & Performance</span>
                 </div>
                 <span
-                  style={{
-                    borderColor: `${accentColor}40`,
-                    color: accentColor,
-                    backgroundColor: `${accentColor}12`,
-                  }}
-                  className="text-[9px] font-mono px-1.5 py-0.5 rounded border"
+                  className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                    isDark
+                      ? "bg-purple-950/60 border-purple-500/30 text-purple-300"
+                      : "bg-purple-50 border-purple-200 text-purple-700"
+                  }`}
                 >
                   Theme
                 </span>
@@ -381,67 +416,13 @@ export function AccountSettingsDropdown({
             {/* Section Divider */}
             <div className={`h-px my-1.5 ${isDark ? "bg-purple-500/20" : "bg-purple-100"}`} />
 
-            {/* Menu Section 2: Shortcuts */}
+            {/* Menu Section 2: System */}
             <div className="space-y-0.5">
               <div className="px-2 py-1 text-[10px] font-bold tracking-wider uppercase opacity-50 select-none">
                 System
               </div>
 
-              {/* 4. Agent Token Usage */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (onOpenUsage) onOpenUsage();
-                  setIsOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-colors select-none cursor-pointer group/item text-left ${
-                  isDark
-                    ? "hover:bg-purple-900/30 text-purple-100"
-                    : "hover:bg-purple-100/60 text-purple-950"
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div
-                    style={{
-                      backgroundColor: `${accentColor}18`,
-                      borderColor: `${accentColor}30`,
-                    }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover/item:scale-105"
-                  >
-                    <svg
-                      className="w-4 h-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={accentColor}
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M12 2v4" />
-                      <path d="m4.93 10.93 2.83 2.83" />
-                      <path d="M2 18h4" />
-                      <path d="M20 18h2" />
-                      <path d="m19.07 10.93-2.83 2.83" />
-                      <path d="M22 22H2" />
-                      <path d="m16 16-4-4" />
-                      <circle cx="12" cy="12" r="2" />
-                    </svg>
-                  </div>
-                  <span>Agent Token Usage</span>
-                </div>
-                <span
-                  style={{
-                    borderColor: `${accentColor}40`,
-                    color: accentColor,
-                    backgroundColor: `${accentColor}12`,
-                  }}
-                  className="text-[9px] font-mono px-1.5 py-0.5 rounded border"
-                >
-                  Telemetry
-                </span>
-              </button>
-
-              {/* 5. Keyboard Shortcuts */}
+              {/* 4. Keyboard Shortcuts */}
               <button
                 type="button"
                 onClick={() => {
@@ -458,36 +439,80 @@ export function AccountSettingsDropdown({
               >
                 <div className="flex items-center gap-2.5">
                   <div
-                    style={{
-                      backgroundColor: `${accentColor}18`,
-                      borderColor: `${accentColor}30`,
-                    }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover/item:scale-105"
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover/item:scale-105 ${
+                      isDark ? "bg-purple-500/15 text-purple-300" : "bg-purple-100 text-purple-700"
+                    }`}
                   >
                     <KeyboardIcon
                       ref={keyboardIconRef}
                       size={16}
                       duration={1}
-                      color={accentColor}
+                      color={isDark ? "#c084fc" : "#7c3aed"}
                     />
                   </div>
                   <span>Keyboard Shortcuts</span>
                 </div>
                 <span
-                  style={{
-                    borderColor: `${accentColor}40`,
-                    color: accentColor,
-                    backgroundColor: `${accentColor}12`,
-                  }}
-                  className="text-[9px] font-mono px-1.5 py-0.5 rounded border"
+                  className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                    isDark
+                      ? "bg-purple-950/60 border-purple-500/30 text-purple-300"
+                      : "bg-purple-50 border-purple-200 text-purple-700"
+                  }`}
                 >
                   ⌘K
                 </span>
               </button>
+
+              {/* 5. Agent Token Usage */}
+              {onOpenUsage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenUsage();
+                    setIsOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-colors select-none cursor-pointer group/item text-left ${
+                    isDark
+                      ? "hover:bg-purple-900/30 text-purple-100"
+                      : "hover:bg-purple-100/60 text-purple-950"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover/item:scale-105 ${
+                        isDark ? "bg-purple-500/15 text-purple-300" : "bg-purple-100 text-purple-700"
+                      }`}
+                    >
+                      <svg className="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                      </svg>
+                    </div>
+                    <span>Agent Token Usage</span>
+                  </div>
+                  <span
+                    className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                      isDark
+                        ? "bg-purple-950/60 border-purple-500/30 text-emerald-400"
+                        : "bg-purple-50 border-purple-200 text-emerald-600"
+                    }`}
+                  >
+                    Telemetry
+                  </span>
+                </button>
+              )}
             </div>
           </div>,
           document.body
         )}
+
+      {/* 3. User Profile & 3D Nuboo Avatar Modal (Opens when user clicks their Profile Card inside the Dropdown!) */}
+      <AccountSettingsModal
+        isOpen={isAccountModalOpen}
+        onClose={() => setIsAccountModalOpen(false)}
+        isDark={isDark}
+        accentColor={accentColor}
+        onProfileUpdated={(updated) => setProfile(updated)}
+      />
     </>
   );
 }
