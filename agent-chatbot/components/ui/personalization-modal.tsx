@@ -47,6 +47,8 @@ export interface PersonalizationSettings {
 interface PersonalizationModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onBack?: () => void;
+  onSavedSuccess?: (message: string) => void;
   isDark: boolean;
   onSettingsSaved?: (settings: PersonalizationSettings) => void;
 }
@@ -65,6 +67,8 @@ const PRESET_COLORS = [
 export function PersonalizationModal({
   isOpen,
   onClose,
+  onBack,
+  onSavedSuccess,
   isDark,
   onSettingsSaved,
 }: PersonalizationModalProps) {
@@ -199,6 +203,12 @@ export function PersonalizationModal({
       onSettingsSaved(payload);
     }
 
+    if (onBack && onSavedSuccess) {
+      onSavedSuccess("Personalization preferences saved & synced across session!");
+      onBack();
+      return;
+    }
+
     setSavedSuccess(true);
     setTimeout(() => {
       onClose();
@@ -247,15 +257,23 @@ export function PersonalizationModal({
       )}
 
       {/* Main Modal Overlay with HeroUI Glassmorphic Styling */}
-      <div className="fixed inset-0 z-[999999] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-md animate-in fade-in-0 duration-200">
+      <div className="fixed inset-0 z-[999999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md animate-in fade-in-0 duration-200">
         {/* Click outside backdrop */}
-        <div className="fixed inset-0" onClick={onClose} />
+        <div className="fixed inset-0" onClick={() => (onBack ? onBack() : onClose())} />
 
         {/* Main Modal Dialog Box */}
         <div
-          className={`relative w-full max-w-xl rounded-2xl overflow-hidden shadow-2xl border transition-all duration-200 animate-in zoom-in-95 fade-in-0 flex flex-col max-h-[92vh] ${
+          style={
             isDark
-              ? "bg-[#130b24]/95 border-purple-500/35 text-white shadow-[0_24px_70px_rgba(0,0,0,0.9),0_0_35px_rgba(168,85,247,0.25)] backdrop-blur-2xl"
+              ? {
+                  borderColor: `${accentColor}45`,
+                  boxShadow: `0 24px 70px rgba(0,0,0,0.9), 0 0 35px ${accentColor}28`,
+                }
+              : undefined
+          }
+          className={`relative w-full sm:max-w-xl rounded-t-[26px] sm:rounded-2xl overflow-hidden shadow-2xl border-t border-x sm:border transition-all duration-200 animate-in slide-in-from-bottom sm:zoom-in-95 fade-in-0 flex flex-col max-h-[85dvh] sm:max-h-[92dvh] pb-safe ${
+            isDark
+              ? "bg-[#0c0e16]/95 text-white backdrop-blur-2xl"
               : "bg-white/95 border-purple-200 text-purple-950 shadow-[0_24px_70px_rgba(85,45,145,0.2)] backdrop-blur-2xl"
           }`}
         >
@@ -277,11 +295,41 @@ export function PersonalizationModal({
 
           {/* Modal Header */}
           <div
+            style={
+              isDark
+                ? {
+                    borderColor: `${accentColor}28`,
+                    backgroundColor: `${accentColor}12`,
+                  }
+                : undefined
+            }
             className={`relative flex items-center justify-between p-4 md:p-5 border-b shrink-0 ${
-              isDark ? "border-purple-500/20 bg-purple-950/30" : "border-purple-100 bg-purple-50/50"
+              isDark ? "" : "border-purple-100 bg-purple-50/50"
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              {onBack && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  style={
+                    isDark
+                      ? {
+                          borderColor: `${accentColor}38`,
+                          backgroundColor: `${accentColor}16`,
+                          color: accentColor,
+                        }
+                      : undefined
+                  }
+                  className="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 p-1.5 rounded-xl border transition flex items-center justify-center shrink-0 cursor-pointer hover:opacity-85"
+                  title="Back to Account & Settings"
+                  aria-label="Back to Account & Settings"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M15 19l-7-7 7-7" />
+                  </svg>
+                </button>
+              )}
               <div
                 onMouseEnter={() => headerIconRef.current?.startAnimation()}
                 onMouseLeave={() => headerIconRef.current?.stopAnimation()}
@@ -313,9 +361,10 @@ export function PersonalizationModal({
             <button
               type="button"
               onClick={onClose}
+              style={isDark ? { color: accentColor } : undefined}
               className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
                 isDark
-                  ? "hover:bg-purple-500/20 text-purple-300 hover:text-white"
+                  ? "hover:bg-white/10 hover:text-white"
                   : "hover:bg-purple-100 text-purple-700 hover:text-purple-950"
               }`}
               title="Close (Esc)"
@@ -327,8 +376,15 @@ export function PersonalizationModal({
           </div>
 
           {/* Segmented Pill Tabs Navigation Bar */}
-          <div className={`p-3 pb-0 border-b shrink-0 ${isDark ? "border-purple-500/15 bg-[#170e2e]/40" : "border-purple-100 bg-purple-50/40"}`}>
-            <nav className="flex p-1 gap-1.5 rounded-xl bg-purple-950/40 border border-purple-500/20 shadow-inner" aria-label="Personalization Tabs">
+          <div
+            style={isDark ? { borderColor: `${accentColor}24` } : undefined}
+            className={`p-3 pb-0 border-b shrink-0 ${isDark ? "bg-black/20" : "border-purple-100 bg-purple-50/40"}`}
+          >
+            <nav
+              style={isDark ? { borderColor: `${accentColor}30` } : undefined}
+              className="flex p-1 gap-1.5 rounded-xl bg-black/30 border shadow-inner"
+              aria-label="Personalization Tabs"
+            >
               <button
                 type="button"
                 onClick={() => setActiveTab("appearance")}
@@ -1199,8 +1255,16 @@ export function PersonalizationModal({
 
           {/* Modal Footer Actions (Reset, Cancel & Save Changes Button with CircleCheckIcon) */}
           <div
+            style={
+              isDark
+                ? {
+                    borderColor: `${accentColor}28`,
+                    backgroundColor: `${accentColor}12`,
+                  }
+                : undefined
+            }
             className={`p-4 md:p-5 border-t shrink-0 flex items-center justify-between gap-3 ${
-              isDark ? "border-purple-500/20 bg-purple-950/40" : "border-purple-100 bg-purple-50/60"
+              isDark ? "" : "border-purple-100 bg-purple-50/60"
             }`}
           >
             {/* Left: Reset Defaults Button */}
@@ -1209,9 +1273,10 @@ export function PersonalizationModal({
               onClick={handleResetDefaults}
               onMouseEnter={() => resetIconRef.current?.startAnimation()}
               onMouseLeave={() => resetIconRef.current?.stopAnimation()}
+              style={isDark ? { color: accentColor } : undefined}
               className={`px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2 transition-all cursor-pointer select-none ${
                 isDark
-                  ? "text-purple-300 hover:text-white hover:bg-purple-900/30"
+                  ? "hover:text-white hover:bg-white/10"
                   : "text-purple-700 hover:text-purple-950 hover:bg-purple-100"
               }`}
             >
@@ -1219,7 +1284,7 @@ export function PersonalizationModal({
                 ref={resetIconRef}
                 size={14}
                 duration={0.8}
-                color={isDark ? "#c084fc" : "#7c3aed"}
+                color={isDark ? accentColor : "#7c3aed"}
               />
               <span>Reset Defaults</span>
             </button>
@@ -1228,10 +1293,10 @@ export function PersonalizationModal({
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => (onBack ? onBack() : onClose())}
                 className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer select-none ${
                   isDark
-                    ? "text-purple-300 hover:text-white hover:bg-purple-900/30"
+                    ? "text-zinc-300 hover:text-white hover:bg-white/10"
                     : "text-purple-700 hover:text-purple-950 hover:bg-purple-100"
                 }`}
               >

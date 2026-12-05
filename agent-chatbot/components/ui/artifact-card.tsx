@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { EyeIcon } from "@animateicons/react/lucide";
 import { Artifact } from "@/lib/artifact-parser";
 
 interface ArtifactCardProps {
@@ -67,7 +68,7 @@ export function ArtifactCard({
         />
       )}
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Left: Icon & Title */}
         <div className="flex items-center gap-3 min-w-0">
           <div
@@ -76,10 +77,7 @@ export function ArtifactCard({
             }`}
           >
             {artifact.previewable ? (
-              <svg className="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
+              <EyeIcon size={18} duration={0.8} className="text-purple-400" />
             ) : (
               <svg className="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
@@ -87,9 +85,9 @@ export function ArtifactCard({
             )}
           </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h4 className="text-xs sm:text-sm font-bold truncate group-hover:text-purple-300 transition-colors">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h4 className="text-xs sm:text-sm font-bold truncate max-w-[180px] sm:max-w-none group-hover:text-purple-300 transition-colors">
                 {artifact.title}
               </h4>
               <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold shrink-0 ${badge.bg}`}>
@@ -106,12 +104,12 @@ export function ArtifactCard({
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center justify-end gap-2 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-purple-500/15">
           {/* Copy Button */}
           <button
             type="button"
             onClick={handleCopy}
-            className={`p-2 rounded-xl text-xs font-medium border transition-all duration-200 cursor-pointer ${
+            className={`min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 p-2 rounded-xl text-xs font-medium border transition-all duration-200 cursor-pointer flex items-center justify-center ${
               isDark
                 ? "bg-purple-950/40 hover:bg-purple-900/60 border-purple-500/20 text-purple-200"
                 : "bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-700"

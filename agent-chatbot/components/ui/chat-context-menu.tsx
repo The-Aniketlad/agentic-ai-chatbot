@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { MobileDrawer, useIsMobile } from "./mobile-drawer";
 
 export interface ChatContextMenuProps {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export function ChatContextMenu({
   accentColor = "#a855f7",
 }: ChatContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -59,27 +61,8 @@ export function ChatContextMenu({
 
   if (!isOpen || !position) return null;
 
-  // Keep menu within viewport boundaries
-  const menuWidth = 170;
-  const menuHeight = 125;
-  const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1000;
-  const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 800;
-
-  const left = Math.min(position.x, viewportWidth - menuWidth - 12);
-  const top = Math.min(position.y, viewportHeight - menuHeight - 12);
-
-  const menuContent = (
-    <div
-      ref={menuRef}
-      style={{ left: `${left}px`, top: `${top}px` }}
-      className={`fixed z-50 w-44 rounded-2xl p-1.5 shadow-2xl backdrop-blur-xl border select-none animate-in fade-in-0 zoom-in-95 duration-150 ${
-        isDark
-          ? "bg-[#140e24]/90 border-purple-500/30 text-purple-100 shadow-[0_12px_40px_rgba(0,0,0,0.6)]"
-          : "bg-white/95 border-purple-200 text-purple-950 shadow-[0_12px_36px_rgba(147,51,234,0.18)]"
-      }`}
-      onClick={(e) => e.stopPropagation()}
-      onContextMenu={(e) => e.preventDefault()}
-    >
+  const menuActions = (
+    <>
       {/* 1. Pin / Unpin Action */}
       <button
         type="button"
@@ -87,14 +70,14 @@ export function ChatContextMenu({
           onPin();
           onClose();
         }}
-        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+        className={`w-full flex items-center gap-3 px-3.5 py-3 md:px-3 md:py-2 rounded-xl text-sm md:text-xs font-medium transition-colors cursor-pointer ${
           isDark
             ? "hover:bg-purple-500/20 hover:text-white"
             : "hover:bg-purple-100/70 hover:text-purple-950"
         }`}
       >
         <svg
-          className="w-3.5 h-3.5 shrink-0"
+          className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0"
           style={{ color: isPinned ? accentColor : "currentColor" }}
           fill={isPinned ? "currentColor" : "none"}
           stroke="currentColor"
@@ -117,14 +100,14 @@ export function ChatContextMenu({
           onRename();
           onClose();
         }}
-        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+        className={`w-full flex items-center gap-3 px-3.5 py-3 md:px-3 md:py-2 rounded-xl text-sm md:text-xs font-medium transition-colors cursor-pointer ${
           isDark
             ? "hover:bg-purple-500/20 hover:text-white"
             : "hover:bg-purple-100/70 hover:text-purple-950"
         }`}
       >
         <svg
-          className="w-3.5 h-3.5 shrink-0 opacity-70"
+          className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0 opacity-70"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -148,14 +131,14 @@ export function ChatContextMenu({
           onDelete();
           onClose();
         }}
-        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+        className={`w-full flex items-center gap-3 px-3.5 py-3 md:px-3 md:py-2 rounded-xl text-sm md:text-xs font-medium transition-colors cursor-pointer ${
           isDark
             ? "text-red-400 hover:bg-red-500/20 hover:text-red-300"
             : "text-red-600 hover:bg-red-50 hover:text-red-700"
         }`}
       >
         <svg
-          className="w-3.5 h-3.5 shrink-0"
+          className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -169,6 +152,46 @@ export function ChatContextMenu({
         </svg>
         <span>Delete chat</span>
       </button>
+    </>
+  );
+
+  // Mobile Bottom Sheet
+  if (isMobile) {
+    return (
+      <MobileDrawer
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Conversation Options"
+        isDark={isDark}
+        accentColor={accentColor}
+      >
+        <div className="p-2.5 space-y-1">{menuActions}</div>
+      </MobileDrawer>
+    );
+  }
+
+  // Keep menu within viewport boundaries on desktop
+  const menuWidth = 170;
+  const menuHeight = 125;
+  const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1000;
+  const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 800;
+
+  const left = Math.min(position.x, viewportWidth - menuWidth - 12);
+  const top = Math.min(position.y, viewportHeight - menuHeight - 12);
+
+  const menuContent = (
+    <div
+      ref={menuRef}
+      style={{ left: `${left}px`, top: `${top}px` }}
+      className={`fixed z-50 w-44 rounded-2xl p-1.5 shadow-2xl backdrop-blur-xl border select-none animate-in fade-in-0 zoom-in-95 duration-150 ${
+        isDark
+          ? "bg-[#140e24]/90 border-purple-500/30 text-purple-100 shadow-[0_12px_40px_rgba(0,0,0,0.6)]"
+          : "bg-white/95 border-purple-200 text-purple-950 shadow-[0_12px_36px_rgba(147,51,234,0.18)]"
+      }`}
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {menuActions}
     </div>
   );
 

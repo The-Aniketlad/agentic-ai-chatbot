@@ -11,6 +11,8 @@ import {
 interface ApiKeysModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onBack?: () => void;
+  onSavedSuccess?: (message: string) => void;
   isDark: boolean;
   accentColor?: string;
   onKeysSaved?: (keys: { groqKey: string; openRouterKey: string; customAgentKey?: string }) => void;
@@ -19,6 +21,8 @@ interface ApiKeysModalProps {
 export function ApiKeysModal({
   isOpen,
   onClose,
+  onBack,
+  onSavedSuccess,
   isDark,
   accentColor = "#a855f7",
   onKeysSaved,
@@ -98,6 +102,12 @@ export function ApiKeysModal({
 
     if (onKeysSaved) {
       onKeysSaved({ groqKey: cleanGroq, openRouterKey: cleanOpenRouter, customAgentKey: cleanAgent });
+    }
+
+    if (onBack && onSavedSuccess) {
+      onSavedSuccess("Success — Your API keys have been saved & applied!");
+      onBack();
+      return;
     }
 
     setSavedSuccess(true);
@@ -196,9 +206,9 @@ export function ApiKeysModal({
       )}
 
       {/* Main Modal Overlay */}
-      <div className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-black/65 backdrop-blur-md animate-in fade-in-0 duration-200">
+      <div className="fixed inset-0 z-[999999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md animate-in fade-in-0 duration-200">
         {/* Click outside backdrop */}
-        <div className="fixed inset-0" onClick={onClose} />
+        <div className="fixed inset-0" onClick={() => (onBack ? onBack() : onClose())} />
 
         {/* Main Modal Card */}
         <div
@@ -206,7 +216,7 @@ export function ApiKeysModal({
             borderColor: isDark ? `${accentColor}40` : undefined,
             boxShadow: isDark ? `0 24px 70px rgba(0,0,0,0.9), 0 0 35px ${accentColor}25` : undefined,
           }}
-          className={`relative w-full max-w-lg rounded-2xl overflow-hidden shadow-2xl border transition-all duration-200 animate-in zoom-in-95 fade-in-0 ${
+          className={`relative w-full sm:max-w-lg rounded-t-[26px] sm:rounded-2xl overflow-hidden shadow-2xl border-t border-x sm:border transition-all duration-200 animate-in slide-in-from-bottom sm:zoom-in-95 fade-in-0 max-h-[85dvh] sm:max-h-[90dvh] flex flex-col pb-safe ${
             isDark
               ? "bg-[#130b24]/95 text-white backdrop-blur-2xl"
               : "bg-white/95 border-purple-200 text-purple-950 shadow-[0_24px_70px_rgba(85,45,145,0.2)] backdrop-blur-2xl"
@@ -234,7 +244,20 @@ export function ApiKeysModal({
               isDark ? "border-purple-500/20 bg-purple-950/30" : "border-purple-100 bg-purple-50/50"
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              {onBack && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 p-1.5 rounded-xl border border-purple-500/25 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 transition flex items-center justify-center shrink-0 cursor-pointer"
+                  title="Back to Account & Settings"
+                  aria-label="Back to Account & Settings"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M15 19l-7-7 7-7" />
+                  </svg>
+                </button>
+              )}
               <div
                 className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm border transition-all duration-300"
                 style={{
@@ -267,7 +290,7 @@ export function ApiKeysModal({
         </div>
 
         {/* 2. Body Content */}
-        <div className="p-4 md:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div className="p-4 md:p-6 space-y-4 flex-1 overflow-y-auto">
           {/* Security & Privacy Banner */}
           <div
             className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs leading-relaxed ${
@@ -744,7 +767,7 @@ export function ApiKeysModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => (onBack ? onBack() : onClose())}
               className={`px-3.5 py-1.5 rounded-xl font-medium transition cursor-pointer ${
                 isDark
                   ? "bg-white/5 hover:bg-white/10 text-purple-200 border border-purple-500/20"

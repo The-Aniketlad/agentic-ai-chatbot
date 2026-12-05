@@ -12,8 +12,24 @@ import {
   type WrenchIconHandle,
   ArrowUpIcon,
   type ArrowUpIconHandle,
+  SquarePenIcon,
+  type SquarePenIconHandle,
+  CircleChevronDownIcon,
+  MoonIcon,
+  SunMediumIcon,
+  EllipsisVerticalIcon,
+  EyeIcon,
 } from "@animateicons/react/lucide";
-import { ModelPicker } from "@/components/ui/model-picker";
+import {
+  PanelLeftOpenGlassIcon,
+  PanelLeftCloseGlassIcon,
+  CodeGlassIcon,
+  AnnotationGlassIcon,
+} from "@thesvg/ui-react";
+import { useIsMobile } from "@/components/ui/mobile-drawer";
+import { CheckmarkCircle01Icon } from "@animateicons/react/huge";
+import { AccountSettingsModal } from "@/components/ui/account-settings-modal";
+import { ModelPicker, MobileModelDropdown } from "@/components/ui/model-picker";
 import { FileUploadCard, UploadedFile } from "@/components/ui/file-upload-card";
 import { AccountSettingsDropdown } from "@/components/ui/account-settings-dropdown";
 import { ClearHistoryDropdown } from "@/components/ui/clear-history-dropdown";
@@ -175,11 +191,178 @@ export default function Home() {
   const [activeFocusAgent, setActiveFocusAgent] = useState<"researcher" | "coder" | "summarizer" | null>(null);
   const [hasCustomAgentKey, setHasCustomAgentKey] = useState(false);
   const [isFileUploadOpen, setIsFileUploadOpen] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isApiKeysModalOpen, setIsApiKeysModalOpen] = useState(false);
   const [isResponseSettingsOpen, setIsResponseSettingsOpen] = useState(false);
   const [isPersonalizationModalOpen, setIsPersonalizationModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const [isAgentUsageModalOpen, setIsAgentUsageModalOpen] = useState(false);
+  const [globalSavedToast, setGlobalSavedToast] = useState<string | null>(null);
+  const globalToastTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const openedFromSettingsRef = useRef(false);
+  const [isSubModalFromMenu, setIsSubModalFromMenu] = useState(false);
+
+  // Navigation layer history stack for step-by-step mobile Back button / gesture support
+  type NavLayer = "sidebar" | "account-menu" | "submodal" | "canvas" | "upload" | "context-menu";
+  const navStackRef = useRef<NavLayer[]>([]);
+  const pushedHistoryDepthRef = useRef(0);
+  const programmaticBackCountRef = useRef(0);
+
+  const showSavedToast = (message: string) => {
+    if (globalToastTimerRef.current) clearTimeout(globalToastTimerRef.current);
+    setGlobalSavedToast(message);
+    globalToastTimerRef.current = setTimeout(() => {
+      setGlobalSavedToast(null);
+    }, 2600);
+  };
+
+  const pushNavLayer = (layer: NavLayer) => {
+    if (typeof window === "undefined") return;
+    if (navStackRef.current[navStackRef.current.length - 1] === layer) return;
+    navStackRef.current.push(layer);
+    pushedHistoryDepthRef.current += 1;
+    window.history.pushState(
+      { astraNav: layer, astraDepth: pushedHistoryDepthRef.current },
+      ""
+    );
+  };
+
+  const popTopLayer = (expectedLayer: NavLayer) => {
+    if (typeof window === "undefined") return;
+    const idx = navStackRef.current.lastIndexOf(expectedLayer);
+    if (idx === -1) return;
+    const rawSteps = navStackRef.current.length - idx;
+    navStackRef.current.splice(idx);
+
+    const stateDepth =
+      typeof window.history.state?.astraDepth === "number"
+        ? window.history.state.astraDepth
+        : 0;
+    const stepsToPop = Math.min(rawSteps, pushedHistoryDepthRef.current, stateDepth);
+    if (stepsToPop <= 0) return;
+
+    pushedHistoryDepthRef.current -= stepsToPop;
+    programmaticBackCountRef.current += 1;
+    window.history.go(-stepsToPop);
+  };
+
+  const openSidebarUi = () => {
+    setIsSidebarOpen(true);
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      pushNavLayer("sidebar");
+    }
+  };
+
+  const closeSidebarUi = () => {
+    setIsSidebarOpen(false);
+    popTopLayer("sidebar");
+  };
+
+  const openFileUploadUi = () => {
+    setIsFileUploadOpen(true);
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      pushNavLayer("upload");
+    }
+  };
+
+  const closeFileUploadUi = () => {
+    setIsFileUploadOpen(false);
+    popTopLayer("upload");
+  };
+
+  const toggleFileUploadUi = () => {
+    if (isFileUploadOpen) closeFileUploadUi();
+    else openFileUploadUi();
+  };
+
+  const openCanvasUi = () => {
+    setIsCanvasOpen(true);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      pushNavLayer("canvas");
+    }
+  };
+
+  const closeCanvasUi = () => {
+    setIsCanvasOpen(false);
+    popTopLayer("canvas");
+  };
+
+  const handleAccountMenuOpenChange = (open: boolean) => {
+    if (open) {
+      setIsAccountMenuOpen(true);
+      pushNavLayer("account-menu");
+    } else {
+      setIsAccountMenuOpen(false);
+      popTopLayer("account-menu");
+    }
+  };
+
+  type SubModalKind = "profile" | "api-keys" | "response" | "personalization" | "shortcuts" | "usage";
+
+  const clearAllSubModals = () => {
+    setIsProfileModalOpen(false);
+    setIsApiKeysModalOpen(false);
+    setIsResponseSettingsOpen(false);
+    setIsPersonalizationModalOpen(false);
+    setIsShortcutsModalOpen(false);
+    setIsAgentUsageModalOpen(false);
+  };
+
+  const openSubModal = (kind: SubModalKind, fromSettingsMenu: boolean) => {
+    clearAllSubModals();
+    openedFromSettingsRef.current = fromSettingsMenu;
+    setIsSubModalFromMenu(fromSettingsMenu);
+    if (fromSettingsMenu) {
+      // Hide menu cleanly while sub-modal is focused, keeping "account-menu" in history stack!
+      setIsAccountMenuOpen(false);
+    }
+    if (kind === "profile") setIsProfileModalOpen(true);
+    else if (kind === "api-keys") setIsApiKeysModalOpen(true);
+    else if (kind === "response") setIsResponseSettingsOpen(true);
+    else if (kind === "personalization") setIsPersonalizationModalOpen(true);
+    else if (kind === "shortcuts") setIsShortcutsModalOpen(true);
+    else if (kind === "usage") setIsAgentUsageModalOpen(true);
+    pushNavLayer("submodal");
+  };
+
+  // Back 1 step (to Account & Settings if opened from menu, or straight back if opened directly)
+  const returnFromSubModal = (syncHistory = true) => {
+    clearAllSubModals();
+    if (openedFromSettingsRef.current) {
+      openedFromSettingsRef.current = false;
+      setIsSubModalFromMenu(false);
+      setIsAccountMenuOpen(true);
+    } else {
+      setIsSubModalFromMenu(false);
+    }
+    if (syncHistory) {
+      popTopLayer("submodal");
+    }
+  };
+
+  // Close completely out of Settings (X button inside sub-modal)
+  const dismissSubModalCompletely = () => {
+    clearAllSubModals();
+    setIsAccountMenuOpen(false);
+    setIsSubModalFromMenu(false);
+    if (openedFromSettingsRef.current) {
+      openedFromSettingsRef.current = false;
+      popTopLayer("account-menu");
+    } else {
+      popTopLayer("submodal");
+    }
+  };
+
+  // Latest state refs for popstate hardware back button listener (populated below after canvas state)
+  const backStateRef = useRef({
+    hasSubModal: false,
+    isAccountMenuOpen: false,
+    isCanvasOpen: false,
+    isFileUploadOpen: false,
+    hasContextMenu: false,
+    isSidebarOpen: false,
+  });
   const [telemetryData, setTelemetryData] = useState<AgentTelemetryData>(DEFAULT_TELEMETRY);
   const [accentColor, setAccentColor] = useState<string>("#a855f7");
   const [fontDensity, setFontDensity] = useState<FontDensity>("default");
@@ -191,6 +374,9 @@ export default function Home() {
   const footerPaperclipBtnRef = useRef<HTMLButtonElement>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const isMobile = useIsMobile();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const botIconRef = useRef<{ startAnimation: () => void; stopAnimation: () => void } | null>(null);
   const squadIconRef = useRef<UsersIconHandle>(null);
@@ -198,6 +384,8 @@ export default function Home() {
   const toolsIconRef = useRef<WrenchIconHandle>(null);
   const heroSendIconRef = useRef<ArrowUpIconHandle>(null);
   const footerSendIconRef = useRef<ArrowUpIconHandle>(null);
+  const headerNewChatIconRef = useRef<SquarePenIconHandle>(null);
+  const sidebarNewChatIconRef = useRef<SquarePenIconHandle>(null);
   const typingTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Live Artifacts Canvas State
@@ -211,6 +399,54 @@ export default function Home() {
   activeArtifactRef.current = activeArtifact;
   const isCanvasOpenRef = useRef(false);
   isCanvasOpenRef.current = isCanvasOpen;
+
+  backStateRef.current = {
+    hasSubModal:
+      isProfileModalOpen ||
+      isApiKeysModalOpen ||
+      isResponseSettingsOpen ||
+      isPersonalizationModalOpen ||
+      isShortcutsModalOpen ||
+      isAgentUsageModalOpen,
+    isAccountMenuOpen,
+    isCanvasOpen,
+    isFileUploadOpen,
+    hasContextMenu: Boolean(contextMenu),
+    isSidebarOpen,
+  };
+
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      if (programmaticBackCountRef.current > 0) {
+        programmaticBackCountRef.current -= 1;
+        return;
+      }
+      // Browser/Phone already popped 1 history entry; sync our React stack step-by-step
+      navStackRef.current.pop();
+      pushedHistoryDepthRef.current =
+        typeof event.state?.astraDepth === "number"
+          ? event.state.astraDepth
+          : Math.max(0, pushedHistoryDepthRef.current - 1);
+      const s = backStateRef.current;
+
+      if (s.hasSubModal) {
+        returnFromSubModal(false);
+      } else if (s.isAccountMenuOpen) {
+        setIsAccountMenuOpen(false);
+      } else if (s.isCanvasOpen && typeof window !== "undefined" && window.innerWidth < 1024) {
+        setIsCanvasOpen(false);
+      } else if (s.isFileUploadOpen) {
+        setIsFileUploadOpen(false);
+      } else if (s.hasContextMenu) {
+        setContextMenu(null);
+      } else if (s.isSidebarOpen && typeof window !== "undefined" && window.innerWidth < 768) {
+        setIsSidebarOpen(false);
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   // Auto-open artifacts EVERY TIME code/artifacts are generated + live sync while streaming
   useEffect(() => {
@@ -798,9 +1034,13 @@ export default function Home() {
     setIsFileUploadOpen(false);
     setIsCanvasOpen(false);
     setActiveArtifact(null);
+    setShowScrollToBottom(false);
     if (typeof window !== "undefined") {
       localStorage.setItem("astra_active_session_id", "new");
       localStorage.removeItem("astra_chat_history");
+      if (window.innerWidth < 768) {
+        setIsSidebarOpen(false);
+      }
     }
   }
 
@@ -834,21 +1074,29 @@ export default function Home() {
         /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
       const modifier = isMac ? e.metaKey : e.ctrlKey;
 
-      // 1. Esc: Close active modals
+      // 1. Esc: Close active modals (stepping back cleanly)
       if (e.key === "Escape") {
-        setIsShortcutsModalOpen(false);
-        setIsPersonalizationModalOpen(false);
-        setIsApiKeysModalOpen(false);
-        setIsResponseSettingsOpen(false);
-        setIsFileUploadOpen(false);
-        setIsAgentUsageModalOpen(false);
+        if (backStateRef.current.hasSubModal) {
+          returnFromSubModal(true);
+        } else if (backStateRef.current.isAccountMenuOpen) {
+          handleAccountMenuOpenChange(false);
+        } else if (backStateRef.current.isFileUploadOpen) {
+          closeFileUploadUi();
+        } else if (backStateRef.current.isCanvasOpen) {
+          closeCanvasUi();
+        } else if (backStateRef.current.hasContextMenu) {
+          setContextMenu(null);
+        } else if (backStateRef.current.isSidebarOpen && window.innerWidth < 768) {
+          closeSidebarUi();
+        }
         return;
       }
 
       // 2. Cmd/Ctrl + K: Toggle Keyboard Shortcuts Modal
       if (modifier && (e.key.toLowerCase() === "k" || e.code === "KeyK") && !e.shiftKey) {
         e.preventDefault();
-        setIsShortcutsModalOpen((prev) => !prev);
+        if (isShortcutsModalOpen) returnFromSubModal(true);
+        else openSubModal("shortcuts", false);
         return;
       }
 
@@ -862,7 +1110,8 @@ export default function Home() {
       // 4. Cmd/Ctrl + B: Toggle History Sidebar
       if (modifier && !e.shiftKey && (e.key.toLowerCase() === "b" || e.code === "KeyB")) {
         e.preventDefault();
-        setIsSidebarOpen((prev) => !prev);
+        if (isSidebarOpen) closeSidebarUi();
+        else openSidebarUi();
         return;
       }
 
@@ -876,35 +1125,36 @@ export default function Home() {
       // 6. Cmd/Ctrl + ,: Open Settings / Personalization
       if (modifier && (e.key === "," || e.code === "Comma")) {
         e.preventDefault();
-        setIsPersonalizationModalOpen(true);
+        openSubModal("personalization", false);
         return;
       }
 
       // 7. Cmd/Ctrl + U: Toggle File Attach & Upload
       if (modifier && !e.shiftKey && (e.key.toLowerCase() === "u" || e.code === "KeyU")) {
         e.preventDefault();
-        setIsFileUploadOpen((prev) => !prev);
+        toggleFileUploadUi();
         return;
       }
 
       // 8. Cmd/Ctrl + Shift + K: Open Custom API Keys (BYOK)
       if (modifier && e.shiftKey && (e.key.toLowerCase() === "k" || e.code === "KeyK")) {
         e.preventDefault();
-        setIsApiKeysModalOpen(true);
+        openSubModal("api-keys", false);
         return;
       }
 
       // 9. Cmd/Ctrl + Shift + T: Open AI Response Settings
       if (modifier && e.shiftKey && (e.key.toLowerCase() === "t" || e.code === "KeyT")) {
         e.preventDefault();
-        setIsResponseSettingsOpen(true);
+        openSubModal("response", false);
         return;
       }
 
       // 10. Cmd/Ctrl + Shift + A: Open Agent Token Usage & Telemetry
       if (modifier && e.shiftKey && (e.key.toLowerCase() === "a" || e.code === "KeyA")) {
         e.preventDefault();
-        setIsAgentUsageModalOpen((prev) => !prev);
+        if (isAgentUsageModalOpen) returnFromSubModal(true);
+        else openSubModal("usage", false);
         return;
       }
 
@@ -1152,8 +1402,35 @@ export default function Home() {
     <div
       id="app-root"
       suppressHydrationWarning
-      className="flex h-screen w-full overflow-hidden font-sans relative"
+      className="flex h-[100dvh] w-full overflow-hidden font-sans relative"
     >
+      {/* Global Saved Toast Notification (persists across sub-modal -> Account & Settings return) */}
+      {globalSavedToast && (
+        <div
+          className={`fixed top-3 left-1/2 -translate-x-1/2 z-[9999999] flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border backdrop-blur-2xl shadow-2xl transition-all animate-in fade-in slide-in-from-top-3 duration-200 max-w-[calc(100vw-24px)] w-max pointer-events-none ${
+            isDark
+              ? "bg-emerald-950/90 border-emerald-400/40 text-emerald-100 shadow-emerald-950/60"
+              : "bg-emerald-50/95 border-emerald-500/35 text-emerald-900 shadow-emerald-500/20"
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className="w-6 h-6 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+            <CheckmarkCircle01Icon size={15} />
+          </span>
+          <span className="text-xs font-medium leading-snug">{globalSavedToast}</span>
+        </div>
+      )}
+
+      {/* Mobile Sidebar Backdrop Overlay (tap outside to close) */}
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm md:hidden animate-in fade-in-0 duration-200"
+          onClick={closeSidebarUi}
+          aria-hidden="true"
+        />
+      )}
+
       {/* 🔮 Ambient Purple Aura Background Layer (from purple.css) */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
         <div
@@ -1169,7 +1446,7 @@ export default function Home() {
 
       {/* 1. Left Glassmorphic Sidebar */}
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-40 flex flex-col justify-between w-64 transition-all duration-300 ease-in-out z-20 ${sidebarGlass} ${
+        className={`fixed md:relative inset-y-0 left-0 z-40 shrink-0 flex flex-col justify-between w-72 md:w-64 transition-all duration-300 ease-in-out pb-safe pt-safe ${sidebarGlass} ${
           isSidebarOpen
             ? "translate-x-0 shadow-2xl opacity-100 visible"
             : "-translate-x-full md:-ml-64 shadow-none opacity-0 invisible pointer-events-none"
@@ -1187,13 +1464,12 @@ export default function Home() {
               <span className="font-semibold text-base tracking-tight select-none">Astra AI</span>
             </div>
             <button
-              onClick={() => setIsSidebarOpen(false)}
-              className="p-1.5 rounded-lg opacity-70 hover:opacity-100 transition hover:bg-white/10"
+              onClick={closeSidebarUi}
+              className="min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 p-1.5 rounded-xl md:rounded-lg opacity-80 hover:opacity-100 transition hover:bg-white/10 flex items-center justify-center cursor-pointer"
               title="Close sidebar"
+              aria-label="Close sidebar"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-              </svg>
+              <PanelLeftCloseGlassIcon size={22} />
             </button>
           </div>
 
@@ -1204,10 +1480,10 @@ export default function Home() {
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder="Search chats"
-              className="w-full px-3 py-1.5 pl-8 rounded-xl text-xs border outline-none transition sidebar-search-input"
+              className="w-full px-3 py-2 md:py-1.5 pl-8 rounded-xl text-base md:text-xs border outline-none transition sidebar-search-input"
             />
             <svg
-              className="w-3.5 h-3.5 absolute left-2.5 top-2.5 opacity-50"
+              className="w-3.5 h-3.5 absolute left-2.5 top-3 md:top-2.5 opacity-50"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -1215,18 +1491,18 @@ export default function Home() {
               <circle cx="11" cy="11" r="7" strokeWidth="2" />
               <path strokeLinecap="round" strokeWidth="2" d="M21 21l-4.35-4.35" />
             </svg>
-            <span className="absolute right-2.5 top-2 text-[10px] opacity-40 font-mono">⌘</span>
+            <span className="hidden md:inline absolute right-2.5 top-2 text-[10px] opacity-40 font-mono">⌘</span>
           </div>
 
-          {/* Quick Action: New Chat (Future expandable section) */}
+          {/* Quick Action: New Chat */}
           <div className="pt-1">
             <button
               onClick={handleNewChat}
-              className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl text-xs font-medium transition shadow-sm sidebar-newchat-btn"
+              onMouseEnter={() => sidebarNewChatIconRef.current?.startAnimation()}
+              onMouseLeave={() => sidebarNewChatIconRef.current?.stopAnimation()}
+              className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl text-xs font-medium transition shadow-sm sidebar-newchat-btn cursor-pointer"
             >
-              <svg className="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-              </svg>
+              <SquarePenIcon ref={sidebarNewChatIconRef} size={16} duration={0.7} color={accentColor} />
               <span>New Chat</span>
             </button>
           </div>
@@ -1238,7 +1514,7 @@ export default function Home() {
                 Recent Sessions {sessions.length > 0 && `(${sessions.length})`}
               </span>
               {sessions.length > 0 && (
-                <ClearHistoryDropdown onClearAll={handleClearAllSessions} isDark={isDark} />
+                <ClearHistoryDropdown onClearAll={handleClearAllSessions} isDark={isDark} accentColor={accentColor} />
               )}
             </div>
 
@@ -1275,14 +1551,26 @@ export default function Home() {
                           isPinned: Boolean(session.isPinned),
                         });
                       }}
+                      style={
+                        isActive
+                          ? isDark
+                            ? {
+                                backgroundColor: `${accentColor}22`,
+                                borderColor: `${accentColor}55`,
+                              }
+                            : {
+                                borderColor: `${accentColor}66`,
+                              }
+                          : undefined
+                      }
                       className={`group flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-all duration-150 border ${
                         isActive
                           ? isDark
-                            ? "bg-purple-500/20 border-purple-500/40 text-white shadow-xs"
-                            : "bg-white border-purple-300 text-purple-950 shadow-xs font-semibold"
+                            ? "text-white shadow-xs"
+                            : "bg-white text-slate-950 shadow-xs font-semibold"
                           : isDark
-                          ? "border-transparent hover:bg-white/5 text-purple-200/70 hover:text-white"
-                          : "border-transparent hover:bg-purple-100/60 text-purple-900/70 hover:text-purple-950"
+                          ? "border-transparent hover:bg-white/5 text-zinc-300/80 hover:text-white"
+                          : "border-transparent hover:bg-white/50 text-slate-800/80 hover:text-slate-950"
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1 mr-1.5">
@@ -1298,7 +1586,8 @@ export default function Home() {
                           </svg>
                         ) : (
                           <svg
-                            className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-purple-400" : "opacity-50"}`}
+                            className={`w-3.5 h-3.5 shrink-0 ${isActive ? "" : "opacity-50"}`}
+                            style={isActive ? { color: accentColor } : undefined}
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
@@ -1319,14 +1608,15 @@ export default function Home() {
                             onBlur={() => handleSaveRename(session.id)}
                             onClick={(e) => e.stopPropagation()}
                             autoFocus
-                            className="w-full bg-white/10 dark:bg-black/40 px-1.5 py-0.5 rounded text-xs outline-none border border-purple-400/50 text-white"
+                            style={{ borderColor: accentColor }}
+                            className="w-full bg-white/10 dark:bg-black/40 px-1.5 py-0.5 rounded text-xs outline-none border text-white"
                           />
                         ) : (
                           <span className="truncate">{session.title}</span>
                         )}
                       </div>
 
-                      {/* Right-hand Action Buttons: 3-dots Menu + Quick Trash */}
+                      {/* Right-hand Action Buttons: 3-dots Menu (always visible on mobile touch) + Quick Trash */}
                       <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
@@ -1340,20 +1630,16 @@ export default function Home() {
                               isPinned: Boolean(session.isPinned),
                             });
                           }}
-                          className="opacity-0 group-hover:opacity-70 hover:!opacity-100 p-1 rounded-md transition-opacity cursor-pointer hover:bg-white/10"
+                          className="opacity-75 md:opacity-0 md:group-hover:opacity-70 hover:!opacity-100 p-1.5 md:p-1 rounded-md transition-opacity cursor-pointer hover:bg-white/10"
                           title="More options (Pin, Rename, Delete)"
                         >
-                          <svg className="w-3.5 h-3.5 opacity-80" fill="currentColor" viewBox="0 0 24 24">
-                            <circle cx="12" cy="5" r="1.5" />
-                            <circle cx="12" cy="12" r="1.5" />
-                            <circle cx="12" cy="19" r="1.5" />
-                          </svg>
+                          <EllipsisVerticalIcon size={15} duration={0.6} className="opacity-80" />
                         </button>
 
                         <button
                           type="button"
                           onClick={(e) => handleDeleteSession(e, session.id)}
-                          className="opacity-0 group-hover:opacity-60 hover:!opacity-100 p-1 rounded-md transition-opacity cursor-pointer shrink-0 hover:bg-red-500/10"
+                          className="hidden md:block opacity-0 group-hover:opacity-60 hover:!opacity-100 p-1 rounded-md transition-opacity cursor-pointer shrink-0 hover:bg-red-500/10"
                           title="Delete chat"
                         >
                           <svg className="w-3.5 h-3.5 text-red-400 hover:text-red-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1369,17 +1655,23 @@ export default function Home() {
         </div>
 
         {/* Sidebar Footer: Account & Settings */}
-        <div className="p-3 border-t border-purple-500/15">
+        <div
+          style={isDark ? { borderColor: `${accentColor}26` } : undefined}
+          className={`p-3 border-t ${isDark ? "" : "border-purple-200/40"}`}
+        >
           <AccountSettingsDropdown
             isDark={isDark}
             accentColor={accentColor}
             userName={userName}
             userDomain={userDomain}
-            onOpenApiKeys={() => setIsApiKeysModalOpen(true)}
-            onOpenResponseSettings={() => setIsResponseSettingsOpen(true)}
-            onOpenPersonalization={() => setIsPersonalizationModalOpen(true)}
-            onOpenShortcuts={() => setIsShortcutsModalOpen(true)}
-            onOpenUsage={() => setIsAgentUsageModalOpen(true)}
+            isOpen={isAccountMenuOpen}
+            onOpenChange={handleAccountMenuOpenChange}
+            onOpenProfile={() => openSubModal("profile", true)}
+            onOpenApiKeys={() => openSubModal("api-keys", true)}
+            onOpenResponseSettings={() => openSubModal("response", true)}
+            onOpenPersonalization={() => openSubModal("personalization", true)}
+            onOpenShortcuts={() => openSubModal("shortcuts", true)}
+            onOpenUsage={() => openSubModal("usage", true)}
           />
         </div>
       </aside>
@@ -1400,26 +1692,38 @@ export default function Home() {
             width: isCanvasOpen && activeArtifact ? `calc(${splitWidthPercent}% - 6px)` : "100%",
           }}
         >
-        {/* Top Header (Floating, no background rectangle bar) */}
-        <header className="flex items-center justify-between px-4 py-3 bg-transparent z-20">
-          <div className="flex items-center gap-3">
+        {/* Top Header (Floating, touch-ready on mobile & crisp on desktop) */}
+        <header className="flex items-center justify-between px-3 sm:px-4 py-2.5 sm:py-3 pt-safe bg-transparent z-20 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {!isSidebarOpen && (
               <button
-                onClick={() => setIsSidebarOpen(true)}
-                className="p-1.5 rounded-xl backdrop-blur-md transition header-open-btn"
+                onClick={openSidebarUi}
+                className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 rounded-xl backdrop-blur-md transition header-open-btn flex items-center justify-center cursor-pointer"
                 title="Open sidebar"
+                aria-label="Open sidebar"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
+                <PanelLeftOpenGlassIcon size={22} />
               </button>
             )}
 
-            {/* Model / Assistant Indicator (Interactive animated Bot badge) */}
+            {/* Mobile Only: Compact Select Model Dropdown (replaces Astra AI chip on phone) */}
+            <MobileModelDropdown
+              selectedProvider={selectedProvider}
+              selectedModel={selectedModel}
+              onSelect={(provider, modelId) => {
+                setSelectedProvider(provider);
+                setSelectedModel(modelId);
+              }}
+              isDark={isDark}
+              hasCustomAgentKey={hasCustomAgentKey}
+              accentColor={accentColor}
+            />
+
+            {/* Desktop Only: Model / Assistant Indicator (Interactive animated Bot badge) */}
             <div
               onMouseEnter={() => botIconRef.current?.startAnimation()}
               onMouseLeave={() => botIconRef.current?.stopAnimation()}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl backdrop-blur-md text-xs font-semibold select-none cursor-default group transition-all duration-200 ${chipGlass}`}
+              className={`hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl backdrop-blur-md text-xs font-semibold select-none cursor-default group transition-all duration-200 ${chipGlass}`}
             >
               <BotIcon
                 ref={botIconRef}
@@ -1432,46 +1736,48 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Morphing Glass Theme Toggle (Raycast / Vercel Style) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Quick Mobile Re-Open Canvas Button when an artifact exists */}
+            {activeArtifact && !isCanvasOpen && (
+              <button
+                type="button"
+                onClick={openCanvasUi}
+                className={`lg:hidden inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-semibold border backdrop-blur-md transition cursor-pointer ${chipGlass}`}
+                style={{ borderColor: `${accentColor}45`, color: isDark ? "#e9d5ff" : "#581c87" }}
+                title="Open Artifact Preview"
+              >
+                <EyeIcon size={15} duration={0.7} />
+                <span>Canvas</span>
+              </button>
+            )}
+
+            {/* Quick Mobile New Chat Button (ChatGPT / Claude Style) */}
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleNewChat}
+                onMouseEnter={() => headerNewChatIconRef.current?.startAnimation()}
+                onMouseLeave={() => headerNewChatIconRef.current?.stopAnimation()}
+                className={`md:hidden min-w-[40px] min-h-[40px] p-2 rounded-xl backdrop-blur-md transition flex items-center justify-center cursor-pointer ${chipGlass}`}
+                title="New Chat"
+                aria-label="New Chat"
+              >
+                <SquarePenIcon ref={headerNewChatIconRef} size={18} duration={0.7} />
+              </button>
+            )}
+
+            {/* Morphing Glass Theme Toggle with Animated Sun/Moon Icons */}
             <button
               onClick={toggleTheme}
-              className="theme-toggle-btn"
+              className="theme-toggle-btn min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0"
               title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
               aria-label="Toggle theme"
             >
-              {/* Sun Icon (Visible in Dark Mode -> click switches to light) */}
               <span className="theme-toggle-icon dark-only">
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="12" r="4" fill="currentColor" fillOpacity="0.25" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-                </svg>
+                <SunMediumIcon size={18} duration={0.8} />
               </span>
-              {/* Moon Icon (Visible in Light Mode -> click switches to dark) */}
               <span className="theme-toggle-icon light-only">
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path
-                    d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
-                    fill="currentColor"
-                    fillOpacity="0.2"
-                  />
-                </svg>
+                <MoonIcon size={18} duration={0.8} />
               </span>
             </button>
           </div>
@@ -1479,51 +1785,56 @@ export default function Home() {
 
         {/* 3. Messages Feed OR Axora-Style Centered Hero Screen */}
         <div
-          className={`flex-1 px-4 md:px-6 flex flex-col ${
+          ref={chatScrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+            setShowScrollToBottom(distanceFromBottom > 160);
+          }}
+          className={`flex-1 px-4 sm:px-6 flex flex-col relative ${
             messages.length === 0
-              ? "overflow-hidden no-scrollbar"
+              ? "overflow-y-auto md:overflow-hidden chat-scrollbar md:no-scrollbar"
               : "overflow-y-auto chat-scrollbar"
           }`}
         >
           {messages.length === 0 ? (
-            /* STATE A: Centered Hero Screen (Orb + Dynamic Greeting + Floating Search Bar + 3 Feature Cards) */
-            <div className="flex flex-col items-center justify-center my-auto w-full max-w-3xl mx-auto px-2 py-4 md:py-6">
-              {/* Upper Section: Luminous 3D Orb + Dynamic Greeting */}
-              <div className="flex flex-col items-center justify-center text-center select-none mb-5">
-                {/* Fluid Dynamic WebGL Orb (Compact, sleek & proportionate) */}
-                <div className="relative mb-2.5 flex items-center justify-center select-none">
-                  {/* Subtle soft cosmic ambient glow behind fluid orb */}
+            /* STATE A: Centered Hero Screen on Desktop, Generous Breathing Space + Thumb-Zone Prompt Bar on Mobile/Tablet */
+            <div className="min-h-full flex flex-col items-center justify-between md:justify-center md:my-auto w-full max-w-3xl mx-auto px-0.5 sm:px-2 pt-4 pb-6 pb-safe md:py-6">
+              {/* Upper Section: Luminous 3D Orb + Dynamic Greeting (Generous top breathing space on mobile) */}
+              <div className="flex flex-col items-center justify-center text-center select-none my-auto py-6 sm:py-8 md:my-0 md:py-0 md:mb-6">
+                {/* Fluid Dynamic WebGL Orb (Compact on phones, grand on desktop) */}
+                <div className="relative mb-3 flex items-center justify-center select-none">
                   <div
-                    className="absolute w-36 h-36 rounded-full blur-2xl pointer-events-none opacity-40 transition-all duration-700 orb-ambient-glow"
+                    className="absolute w-24 h-24 sm:w-28 sm:h-28 md:w-36 md:h-36 rounded-full blur-2xl pointer-events-none opacity-40 transition-all duration-700 orb-ambient-glow"
                     style={{
                       background: `radial-gradient(circle, ${accentColor} 0%, ${accentColor}60 45%, transparent 75%)`,
                     }}
                   />
 
                   <FluidOrb
-                    size={140}
+                    size={isMobile ? 96 : 140}
                     color={accentColor}
                     className="shadow-xl shadow-purple-950/25"
                   />
                 </div>
 
-                <h1 suppressHydrationWarning className="text-2xl md:text-3xl font-semibold tracking-tight mb-1">
+                <h1 suppressHydrationWarning className="text-[22px] sm:text-[26px] md:text-3xl font-semibold tracking-tight mb-1.5">
                   {greeting}, {userName}.
                 </h1>
-                <p className="text-sm md:text-base font-normal opacity-70">
+                <p className="text-[13px] sm:text-sm md:text-base font-normal opacity-75">
                   How can I help you today?
                 </p>
               </div>
 
-              {/* Lower Section: Pure Floating Search Bar + 3 Feature Cards Directly Beneath It */}
-              <div className="w-full pb-4 md:pb-8">
+              {/* Lower Section: Floating Prompt Bar + Chips + Compact 2x2 Feature Cards with Clean Bottom Cushion */}
+              <div className="w-full mt-auto md:mt-0 pb-3 sm:pb-6 md:pb-6">
                 {/* Small Header Container ABOVE Prompt Bar (Focus Agent on left, Token Usage Badge on right) */}
-                <div className="flex items-center justify-between px-2 mb-2 select-none w-full">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2 px-1.5 mb-2.5 select-none w-full min-w-0">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     {activeFocusAgent ? (
                       <>
                         <div
-                          className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-semibold cursor-pointer transition-all border ${
+                          className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-semibold cursor-pointer transition-all border shrink-0 ${
                             isDark
                               ? FOCUS_AGENTS_CONFIG[activeFocusAgent].badgeDark
                               : FOCUS_AGENTS_CONFIG[activeFocusAgent].badgeLight
@@ -1547,7 +1858,7 @@ export default function Home() {
                         </div>
 
                         <span
-                          className={`text-[11px] font-medium transition-colors ${
+                          className={`text-[11px] font-medium transition-colors truncate ${
                             isDark
                               ? FOCUS_AGENTS_CONFIG[activeFocusAgent].textColorDark
                               : FOCUS_AGENTS_CONFIG[activeFocusAgent].textColorLight
@@ -1559,13 +1870,13 @@ export default function Home() {
                     ) : (
                       <>
                         <div
-                          className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium cursor-default ${chipGlass}`}
+                          className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium cursor-default shrink-0 ${chipGlass}`}
                         >
                           <AtSignIcon />
                           <span className="text-[10px]">Focus Agent</span>
                         </div>
 
-                        <span className="text-[11px] font-medium cursor-default transition-colors supervisor-text">
+                        <span className="text-[11px] font-medium cursor-default transition-colors supervisor-text truncate">
                           Astra Multi-Agent Supervisor
                         </span>
                       </>
@@ -1589,13 +1900,13 @@ export default function Home() {
                     dailyQuota={telemetryData.dailyQuota}
                     isDark={isDark}
                     accentColor={accentColor}
-                    onClick={() => setIsAgentUsageModalOpen(true)}
+                    onClick={() => openSubModal("usage", false)}
                   />
                 </div>
 
                 {/* 1. Main Prompt Bar Container */}
                 <div
-                  className={`w-full rounded-[22px] p-3 md:p-3.5 transition-all mb-3 ${promptCardBg}`}
+                  className={`w-full rounded-[22px] p-3.5 sm:p-4 md:p-3.5 transition-all mb-3.5 sm:mb-4 ${promptCardBg}`}
                 >
                   {/* Uploaded File Attachments Preview (Composer Attachments) */}
                   <PromptAttachments
@@ -1605,7 +1916,7 @@ export default function Home() {
                     accentColor={accentColor}
                   />
 
-                  {/* Textarea (FUNCTIONAL: User types here - high contrast & immediately visible on theme switch) */}
+                  {/* Textarea (16px on mobile to prevent browser auto-zoom) */}
                   <textarea
                     ref={textareaRef}
                     value={input}
@@ -1613,7 +1924,7 @@ export default function Home() {
                     onKeyDown={handleKeyDown}
                     rows={2}
                     placeholder="Message Astra AI or ask anything..."
-                    className="w-full bg-transparent resize-none outline-none text-xs md:text-sm leading-relaxed py-1 px-1 transition-colors duration-200 prompt-textarea"
+                    className="w-full bg-transparent resize-none outline-none text-base md:text-sm leading-relaxed py-1 px-1 transition-colors duration-200 prompt-textarea"
                   />
 
                   {/* Bottom Controls Row: Paperclip on Left, ModelPicker + Send on Right */}
@@ -1627,9 +1938,9 @@ export default function Home() {
                           e.preventDefault();
                           e.stopPropagation();
                           setActiveTrigger("hero");
-                          setIsFileUploadOpen((prev) => !prev);
+                          toggleFileUploadUi();
                         }}
-                        className={`relative p-1.5 rounded-full transition-all duration-200 cursor-pointer ${chipGlass} ${
+                        className={`relative p-2.5 sm:p-1.5 rounded-full transition-all duration-200 cursor-pointer ${chipGlass} ${
                           attachedFiles.length > 0 ? "ring-2 ring-purple-400 bg-purple-500/20" : ""
                         }`}
                         title={
@@ -1647,19 +1958,21 @@ export default function Home() {
                       </button>
                     </div>
 
-                    {/* Right: ModelPicker takes the token usage spot + Send Pill Button */}
+                    {/* Right: ModelPicker (Desktop Only; hidden on mobile since top bar handles model select) + Send Pill Button */}
                     <div className="flex items-center gap-2 shrink-0">
-                      <ModelPicker
-                        selectedProvider={selectedProvider}
-                        selectedModel={selectedModel}
-                        onSelect={(provider, modelId) => {
-                          setSelectedProvider(provider);
-                          setSelectedModel(modelId);
-                        }}
-                        isDark={isDark}
-                        hasCustomAgentKey={hasCustomAgentKey}
-                        accentColor={accentColor}
-                      />
+                      <div className="hidden md:block">
+                        <ModelPicker
+                          selectedProvider={selectedProvider}
+                          selectedModel={selectedModel}
+                          onSelect={(provider, modelId) => {
+                            setSelectedProvider(provider);
+                            setSelectedModel(modelId);
+                          }}
+                          isDark={isDark}
+                          hasCustomAgentKey={hasCustomAgentKey}
+                          accentColor={accentColor}
+                        />
+                      </div>
 
                       {/* Submit Pill Button (FUNCTIONAL: Only clicking this sends the typed prompt) */}
                       <button
@@ -1681,7 +1994,7 @@ export default function Home() {
                               }
                             : undefined
                         }
-                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
+                        className={`w-9 h-9 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
                           (input.trim() || attachedFiles.length > 0) && !isLoading
                             ? "text-white hover:scale-105 cursor-pointer"
                             : isDark
@@ -1708,7 +2021,7 @@ export default function Home() {
                 </div>
 
                 {/* Suggestion Chips Below Prompt Bar (Screenshot 4 - Framer Style) */}
-                <div className="flex items-center justify-center gap-2 flex-wrap mb-4 select-none">
+                <div className="flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap mb-4 sm:mb-5 select-none">
                   <button
                     type="button"
                     onClick={() =>
@@ -1717,7 +2030,7 @@ export default function Home() {
                         "researcher"
                       )
                     }
-                    className={`inline-flex items-center gap-1.5 h-7 px-3.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 shadow-xs hover:scale-105 active:scale-95 ${chipGlass} hover:border-blue-400/50 hover:bg-blue-500/10`}
+                    className={`inline-flex items-center gap-1.5 h-8 sm:h-7 px-3.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 shadow-xs hover:scale-105 active:scale-95 ${chipGlass} hover:border-blue-400/50 hover:bg-blue-500/10`}
                   >
                     <svg className="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <circle cx="10.5" cy="10.5" r="6.5" strokeWidth="2" />
@@ -1734,9 +2047,9 @@ export default function Home() {
                         "coder"
                       )
                     }
-                    className={`inline-flex items-center gap-1.5 h-7 px-3.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 shadow-xs hover:scale-105 active:scale-95 ${chipGlass} hover:border-purple-400/50 hover:bg-purple-500/10`}
+                    className={`inline-flex items-center gap-1.5 h-8 sm:h-7 px-3.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 shadow-xs hover:scale-105 active:scale-95 ${chipGlass} hover:border-purple-400/50 hover:bg-purple-500/10`}
                   >
-                    <span className="text-purple-400">💻</span>
+                    <CodeGlassIcon size={15} className="text-purple-400 shrink-0" />
                     <span>Write code</span>
                   </button>
 
@@ -1748,35 +2061,38 @@ export default function Home() {
                         "summarizer"
                       )
                     }
-                    className={`inline-flex items-center gap-1.5 h-7 px-3.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 shadow-xs hover:scale-105 active:scale-95 ${chipGlass} hover:border-amber-400/50 hover:bg-amber-500/10`}
+                    className={`inline-flex items-center gap-1.5 h-8 sm:h-7 px-3.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 shadow-xs hover:scale-105 active:scale-95 ${chipGlass} hover:border-amber-400/50 hover:bg-amber-500/10`}
                   >
-                    <span className="text-orange-400">📄</span>
+                    <AnnotationGlassIcon size={15} className="text-amber-400 shrink-0" />
                     <span>Summarize</span>
                   </button>
                 </div>
 
-                {/* 2. Three Feature Cards (PURELY INFORMATIONAL, NO click triggers, ZERO token consumption) */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 w-full">
+                {/* 2. Three Feature Cards (2x2 compact grid on mobile & portrait tablet, 3-col on desktop) */}
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3 w-full">
                   {/* Card 1: Multi-Agent Squad */}
                   <div
                     onMouseEnter={() => squadIconRef.current?.startAnimation()}
                     onMouseLeave={() => squadIconRef.current?.stopAnimation()}
-                    className={featureCardClass}
+                    className={`${featureCardClass} p-3 sm:p-3.5`}
                   >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <h3 className="font-semibold text-xs md:text-sm">
+                    <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                      <h3 className="font-semibold text-xs sm:text-[13px] md:text-sm truncate">
                         Multi-Agent Squad
                       </h3>
                       <div className="feature-icon-box feature-icon-purple" aria-hidden="true">
                         <UsersIcon
                           ref={squadIconRef}
-                          size={15}
+                          size={14}
                           duration={1}
                           color={isDark ? "#d8b4fe" : "#7c3aed"}
                         />
                       </div>
                     </div>
-                    <p className="text-[11px] leading-relaxed card-description">
+                    <p className="md:hidden text-[11px] sm:text-xs leading-relaxed card-description">
+                      5 specialist agents for coding, research, docs & summaries.
+                    </p>
+                    <p className="hidden md:block text-[11px] leading-relaxed card-description">
                       5 specialized autonomous agents for coding, web research, document analysis, summarization, and natural conversation.
                     </p>
                   </div>
@@ -1785,22 +2101,25 @@ export default function Home() {
                   <div
                     onMouseEnter={() => cascadeIconRef.current?.startAnimation()}
                     onMouseLeave={() => cascadeIconRef.current?.stopAnimation()}
-                    className={featureCardClass}
+                    className={`${featureCardClass} p-3 sm:p-3.5`}
                   >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <h3 className="font-semibold text-xs md:text-sm">
+                    <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                      <h3 className="font-semibold text-xs sm:text-[13px] md:text-sm truncate">
                         Fail-Safe Cascade
                       </h3>
                       <div className="feature-icon-box feature-icon-amber" aria-hidden="true">
                         <ZapIcon
                           ref={cascadeIconRef}
-                          size={15}
+                          size={14}
                           duration={1}
                           color={isDark ? "#fde047" : "#d97706"}
                         />
                       </div>
                     </div>
-                    <p className="text-[11px] leading-relaxed card-description">
+                    <p className="md:hidden text-[11px] sm:text-xs leading-relaxed card-description">
+                      Auto-failover across Groq ➔ OpenRouter ➔ Local Ollama.
+                    </p>
+                    <p className="hidden md:block text-[11px] leading-relaxed card-description">
                       Uninterrupted intelligence with automated failover transitioning seamlessly across Groq ➔ OpenRouter ➔ Local Offline Ollama.
                     </p>
                   </div>
@@ -1809,22 +2128,25 @@ export default function Home() {
                   <div
                     onMouseEnter={() => toolsIconRef.current?.startAnimation()}
                     onMouseLeave={() => toolsIconRef.current?.stopAnimation()}
-                    className={featureCardClass}
+                    className={`${featureCardClass} col-span-2 md:col-span-1 p-3 sm:p-3.5`}
                   >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <h3 className="font-semibold text-xs md:text-sm">
+                    <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                      <h3 className="font-semibold text-xs sm:text-[13px] md:text-sm truncate">
                         Autonomous Tools
                       </h3>
                       <div className="feature-icon-box feature-icon-cyan" aria-hidden="true">
                         <WrenchIcon
                           ref={toolsIconRef}
-                          size={15}
+                          size={14}
                           duration={1}
                           color={isDark ? "#67e8f9" : "#0891b2"}
                         />
                       </div>
                     </div>
-                    <p className="text-[11px] leading-relaxed card-description">
+                    <p className="md:hidden text-[11px] sm:text-xs leading-relaxed card-description">
+                      Live web search via Tavily, timezone clock, calculator & dataset analysis.
+                    </p>
+                    <p className="hidden md:block text-[11px] leading-relaxed card-description">
                       Autonomous tool-calling loop executing live web search with Tavily, real-time timezone clock, calculator, and dataset analysis.
                     </p>
                   </div>
@@ -1880,7 +2202,7 @@ export default function Home() {
                               }
                             : undefined
                         }
-                        className={`max-w-[88%] md:max-w-[82%] rounded-2xl ${
+                        className={`max-w-[94%] sm:max-w-[85%] md:max-w-[82%] rounded-2xl ${
                           fontDensity === "compact"
                             ? "px-3.5 py-2 text-[13px] leading-snug"
                             : fontDensity === "spacious"
@@ -1918,7 +2240,7 @@ export default function Home() {
                                     artifact={art}
                                     onOpenCanvas={(selected) => {
                                       setActiveArtifact(selected);
-                                      setIsCanvasOpen(true);
+                                      openCanvasUi();
                                     }}
                                     isActiveInCanvas={isCanvasOpen && activeArtifact?.id === art.id}
                                     isDark={isDark}
@@ -1948,17 +2270,37 @@ export default function Home() {
           )}
         </div>
 
+        {/* Floating Scroll-to-Bottom Pill Button */}
+        {messages.length > 0 && showScrollToBottom && (
+          <div className="relative flex justify-center pointer-events-none z-20 -mt-12 mb-2">
+            <button
+              type="button"
+              onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })}
+              className={`pointer-events-auto min-w-[40px] min-h-[40px] px-3 py-1.5 rounded-full backdrop-blur-xl border shadow-lg flex items-center gap-1.5 text-xs font-medium transition-all hover:scale-105 active:scale-95 cursor-pointer animate-in fade-in-0 zoom-in-95 duration-200 ${
+                isDark
+                  ? "bg-[#160d29]/90 border-purple-500/35 text-purple-200 shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
+                  : "bg-white/95 border-purple-200 text-purple-900 shadow-[0_8px_24px_rgba(85,45,145,0.18)]"
+              }`}
+              title="Scroll to latest message"
+              aria-label="Scroll to bottom"
+            >
+              <CircleChevronDownIcon size={18} duration={0.7} />
+              <span className="hidden sm:inline">Latest</span>
+            </button>
+          </div>
+        )}
+
         {/* 4. Bottom Sticky Composer with Glassmorphism (Active Conversation) */}
         {messages.length > 0 && (
-          <footer className="p-4 bg-transparent transition-colors">
+          <footer className="px-2.5 pt-1.5 sm:p-4 pb-safe bg-transparent transition-colors shrink-0">
             <div className="max-w-3xl mx-auto shadow-xl">
               {/* Header Above Footer Prompt Bar (Focus Agent on Left, Token Usage Badge on Right) */}
-              <div className="flex items-center justify-between mb-1.5 px-1 animate-in fade-in-0 duration-150">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2 mb-1.5 px-1 animate-in fade-in-0 duration-150">
+                <div className="flex items-center gap-2 min-w-0">
                   {activeFocusAgent ? (
                     <>
                       <div
-                        className={`inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-semibold cursor-pointer border ${
+                        className={`inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-xs font-semibold cursor-pointer border shrink-0 ${
                           isDark
                             ? FOCUS_AGENTS_CONFIG[activeFocusAgent].badgeDark
                             : FOCUS_AGENTS_CONFIG[activeFocusAgent].badgeLight
@@ -1980,7 +2322,7 @@ export default function Home() {
                         </button>
                       </div>
                       <span
-                        className={`text-[10px] font-medium ${
+                        className={`text-[10px] font-medium truncate ${
                           isDark
                             ? FOCUS_AGENTS_CONFIG[activeFocusAgent].textColorDark
                             : FOCUS_AGENTS_CONFIG[activeFocusAgent].textColorLight
@@ -1990,9 +2332,9 @@ export default function Home() {
                       </span>
                     </>
                   ) : (
-                    <div className="flex items-center gap-1.5 text-[10px] opacity-70">
-                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: accentColor }} />
-                      <span>Astra Multi-Agent Supervisor</span>
+                    <div className="flex items-center gap-1.5 text-[10px] opacity-70 truncate">
+                      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: accentColor }} />
+                      <span className="truncate">Astra Multi-Agent Supervisor</span>
                     </div>
                   )}
                 </div>
@@ -2014,13 +2356,13 @@ export default function Home() {
                   dailyQuota={telemetryData.dailyQuota}
                   isDark={isDark}
                   accentColor={accentColor}
-                  onClick={() => setIsAgentUsageModalOpen(true)}
+                  onClick={() => openSubModal("usage", false)}
                 />
               </div>
 
               {/* Main Footer Prompt Bar Box */}
               <div
-                className={`w-full rounded-[22px] p-3 transition-all flex flex-col gap-2 ${promptCardBg}`}
+                className={`w-full rounded-[22px] p-2.5 sm:p-3 transition-all flex flex-col gap-2 ${promptCardBg}`}
               >
                 {/* Uploaded File Attachments Preview (Composer Attachments) */}
                 <PromptAttachments
@@ -2030,7 +2372,7 @@ export default function Home() {
                   accentColor={accentColor}
                 />
 
-                <div className="flex items-end gap-2 w-full">
+                <div className="flex items-end gap-1.5 sm:gap-2 w-full">
                   {/* Left: Interactive Paperclip button in footer */}
                   <button
                     ref={footerPaperclipBtnRef}
@@ -2039,9 +2381,9 @@ export default function Home() {
                       e.preventDefault();
                       e.stopPropagation();
                       setActiveTrigger("footer");
-                      setIsFileUploadOpen((prev) => !prev);
+                      toggleFileUploadUi();
                     }}
-                    className={`h-7 w-7 relative rounded-full flex items-center justify-center border flex-shrink-0 transition-all duration-200 cursor-pointer ${chipGlass} ${
+                    className={`h-9 w-9 sm:h-7 sm:w-7 relative rounded-full flex items-center justify-center border flex-shrink-0 transition-all duration-200 cursor-pointer ${chipGlass} ${
                       attachedFiles.length > 0 ? "ring-2 ring-purple-400 bg-purple-500/20" : ""
                     }`}
                     title={
@@ -2058,7 +2400,7 @@ export default function Home() {
                     )}
                   </button>
 
-                  {/* Left: Textarea shifted left immediately next to paperclip */}
+                  {/* Textarea (16px on mobile to prevent browser auto-zoom) */}
                   <textarea
                     ref={textareaRef}
                     value={input}
@@ -2067,26 +2409,28 @@ export default function Home() {
                     rows={1}
                     placeholder="Ask Astra AI anything..."
                     disabled={isLoading}
-                    className={`flex-1 bg-transparent resize-none outline-none text-sm leading-relaxed max-h-36 px-2 py-1 transition-colors duration-200 ${
+                    className={`flex-1 min-w-0 bg-transparent resize-none outline-none text-base md:text-sm leading-relaxed max-h-36 px-1.5 sm:px-2 py-1.5 sm:py-1 transition-colors duration-200 ${
                       isDark
                         ? "text-zinc-100 placeholder:text-zinc-400 placeholder:opacity-90"
                         : "text-[#180f2d] placeholder:text-[#523d70] placeholder:opacity-90 font-medium"
                     }`}
                   />
 
-                  {/* Right: ModelPicker takes the token usage spot + Send Button */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <ModelPicker
-                      selectedProvider={selectedProvider}
-                      selectedModel={selectedModel}
-                      onSelect={(provider, modelId) => {
-                        setSelectedProvider(provider);
-                        setSelectedModel(modelId);
-                      }}
-                      isDark={isDark}
-                      hasCustomAgentKey={hasCustomAgentKey}
-                      accentColor={accentColor}
-                    />
+                  {/* Right: ModelPicker (Desktop Only) + Send Button */}
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <div className="hidden md:block">
+                      <ModelPicker
+                        selectedProvider={selectedProvider}
+                        selectedModel={selectedModel}
+                        onSelect={(provider, modelId) => {
+                          setSelectedProvider(provider);
+                          setSelectedModel(modelId);
+                        }}
+                        isDark={isDark}
+                        hasCustomAgentKey={hasCustomAgentKey}
+                        accentColor={accentColor}
+                      />
+                    </div>
 
                     {/* Submit Button (FUNCTIONAL) */}
                     <button
@@ -2108,7 +2452,7 @@ export default function Home() {
                             }
                           : undefined
                       }
-                      className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center transition-all ${
+                      className={`w-9 h-9 sm:w-8 sm:h-8 rounded-full flex-shrink-0 flex items-center justify-center transition-all ${
                         (input.trim() || attachedFiles.length > 0) && !isLoading
                           ? "text-white hover:scale-105 cursor-pointer"
                           : isDark
@@ -2178,7 +2522,7 @@ export default function Home() {
             <ArtifactCanvas
               artifact={activeArtifact}
               isOpen={isCanvasOpen}
-              onClose={() => setIsCanvasOpen(false)}
+              onClose={closeCanvasUi}
               isDark={isDark}
               accentColor={accentColor}
               allArtifacts={currentSessionArtifacts}
@@ -2190,7 +2534,7 @@ export default function Home() {
         {/* File Upload Card Modal (Portaled outside, opens upwards) */}
         <FileUploadCard
           isOpen={isFileUploadOpen}
-          onClose={() => setIsFileUploadOpen(false)}
+          onClose={closeFileUploadUi}
           files={attachedFiles}
           onFilesChange={handleFilesChange}
           onFileRemove={handleFileRemove}
@@ -2199,10 +2543,26 @@ export default function Home() {
           accentColor={accentColor}
         />
 
+        {/* Profile & Identity Modal */}
+        <AccountSettingsModal
+          isOpen={isProfileModalOpen}
+          onClose={dismissSubModalCompletely}
+          onBack={isSubModalFromMenu ? () => returnFromSubModal(true) : undefined}
+          onSavedSuccess={showSavedToast}
+          isDark={isDark}
+          accentColor={accentColor}
+          onProfileUpdated={(updated) => {
+            setUserName(updated.name);
+            setUserDomain(updated.role.toLowerCase());
+          }}
+        />
+
         {/* Custom API Keys (BYOK) Modal */}
         <ApiKeysModal
           isOpen={isApiKeysModalOpen}
-          onClose={() => setIsApiKeysModalOpen(false)}
+          onClose={dismissSubModalCompletely}
+          onBack={isSubModalFromMenu ? () => returnFromSubModal(true) : undefined}
+          onSavedSuccess={showSavedToast}
           isDark={isDark}
           accentColor={accentColor}
           onKeysSaved={(keys) => {
@@ -2218,7 +2578,9 @@ export default function Home() {
         {/* AI Response Settings Modal */}
         <AiResponseSettingsModal
           isOpen={isResponseSettingsOpen}
-          onClose={() => setIsResponseSettingsOpen(false)}
+          onClose={dismissSubModalCompletely}
+          onBack={isSubModalFromMenu ? () => returnFromSubModal(true) : undefined}
+          onSavedSuccess={showSavedToast}
           isDark={isDark}
           accentColor={accentColor}
         />
@@ -2226,7 +2588,9 @@ export default function Home() {
         {/* Personalization / Appearance & Performance Modal */}
         <PersonalizationModal
           isOpen={isPersonalizationModalOpen}
-          onClose={() => setIsPersonalizationModalOpen(false)}
+          onClose={dismissSubModalCompletely}
+          onBack={isSubModalFromMenu ? () => returnFromSubModal(true) : undefined}
+          onSavedSuccess={showSavedToast}
           isDark={isDark}
           onSettingsSaved={(settings) => {
             // Apply Theme
@@ -2257,7 +2621,8 @@ export default function Home() {
         {/* Keyboard Shortcuts (⌘K / Ctrl+K Cheat Sheet) Modal */}
         <KeyboardShortcutsModal
           isOpen={isShortcutsModalOpen}
-          onClose={() => setIsShortcutsModalOpen(false)}
+          onClose={dismissSubModalCompletely}
+          onBack={isSubModalFromMenu ? () => returnFromSubModal(true) : undefined}
           isDark={isDark}
           accentColor={accentColor}
         />
@@ -2265,7 +2630,8 @@ export default function Home() {
         {/* AI Agent Usage & Token Telemetry Modal */}
         <AgentUsageModal
           isOpen={isAgentUsageModalOpen}
-          onClose={() => setIsAgentUsageModalOpen(false)}
+          onClose={dismissSubModalCompletely}
+          onBack={isSubModalFromMenu ? () => returnFromSubModal(true) : undefined}
           isDark={isDark}
           accentColor={accentColor}
           telemetryData={telemetryData}

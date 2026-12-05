@@ -2,6 +2,8 @@
 
 import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
+import { XIcon } from "@animateicons/react/lucide";
+import { MobileDrawer, useIsMobile } from "./mobile-drawer";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -37,6 +39,7 @@ export function FileUploadCard({
   accentColor = "#a855f7",
 }: FileUploadCardProps) {
   const [mounted, setMounted] = useState(false);
+  const isMobile = useIsMobile();
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -162,76 +165,11 @@ export function FileUploadCard({
     return "FILE";
   };
 
-  if (!mounted || !isOpen || !coords) return null;
+  if (!mounted || !isOpen) return null;
 
-  return createPortal(
-    <div
-      ref={cardRef}
-      style={{
-        position: "fixed",
-        top: `${coords.top}px`,
-        left: `${coords.left}px`,
-        width: `${coords.width}px`,
-        transform: "translateY(-100%)",
-        transformOrigin: "bottom left",
-        zIndex: 999999,
-        borderColor: isDark ? `${accentColor}40` : undefined,
-        boxShadow: isDark
-          ? `0 24px 60px rgba(0,0,0,0.85), 0 0 30px ${accentColor}25`
-          : undefined,
-      }}
-      className={`rounded-2xl overflow-hidden shadow-2xl border origin-bottom-left animate-in fade-in-0 zoom-in-95 duration-200 ease-out ${
-        isDark
-          ? "bg-[#130b24]/95 text-white backdrop-blur-2xl"
-          : "bg-white/95 border-purple-200 text-purple-950 shadow-[0_24px_60px_rgba(85,45,145,0.2)] backdrop-blur-2xl"
-      }`}
-    >
-      {/* 1. Header */}
-      <div
-        className={`flex items-center justify-between p-4 border-b ${
-          isDark ? "border-purple-500/20 bg-purple-950/25" : "border-purple-100 bg-purple-50/40"
-        }`}
-      >
-        <div className="flex items-center gap-3">
-          <div
-            style={{
-              backgroundColor: `${accentColor}18`,
-              borderColor: `${accentColor}35`,
-              color: accentColor,
-            }}
-            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-all duration-300"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.8"
-                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-              />
-            </svg>
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold">Attach & Upload Files</h3>
-            <p className="text-[11px] opacity-70">Files are read locally for AI document analysis</p>
-          </div>
-        </div>
-
-        {/* Close Button */}
-        <button
-          type="button"
-          onClick={onClose}
-          className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-            isDark ? "hover:bg-white/10 text-purple-300" : "hover:bg-purple-100 text-purple-700"
-          }`}
-          title="Close upload card"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      {/* 2. Drag and Drop Zone */}
+  const uploadZoneAndList = (
+    <>
+      {/* Drag and Drop / Tap Zone */}
       <div className="p-4">
         <div
           onDragEnter={handleDragEnter}
@@ -248,7 +186,7 @@ export function FileUploadCard({
                 }
               : undefined
           }
-          className={`border-2 border-dashed rounded-xl p-5 flex flex-col items-center justify-center text-center transition-all duration-200 cursor-pointer ${
+          className={`border-2 border-dashed rounded-xl p-6 md:p-5 flex flex-col items-center justify-center text-center transition-all duration-200 cursor-pointer ${
             isDragging
               ? ""
               : isDark
@@ -269,7 +207,7 @@ export function FileUploadCard({
               backgroundColor: `${accentColor}18`,
               color: accentColor,
             }}
-            className="w-10 h-10 rounded-full flex items-center justify-center mb-2.5 transition-all duration-300"
+            className="w-11 h-11 md:w-10 md:h-10 rounded-full flex items-center justify-center mb-2.5 transition-all duration-300"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -282,7 +220,8 @@ export function FileUploadCard({
           </div>
 
           <p className="text-xs font-semibold">
-            Choose a file or <span style={{ color: accentColor }} className="underline underline-offset-2">browse</span>
+            {isMobile ? "Tap to choose files from device" : "Choose a file or"}{" "}
+            {!isMobile && <span style={{ color: accentColor }} className="underline underline-offset-2">browse</span>}
           </p>
           <p className="text-[10px] opacity-60 mt-1">
             PDF, CSV, JSON, TXT, MD, images up to 50 MB
@@ -290,7 +229,7 @@ export function FileUploadCard({
         </div>
       </div>
 
-      {/* 3. Uploaded Files List */}
+      {/* Uploaded Files List */}
       {files.length > 0 && (
         <div
           className={`px-4 pb-4 pt-2 border-t max-h-48 overflow-y-auto ${
@@ -361,12 +300,12 @@ export function FileUploadCard({
                 <button
                   type="button"
                   onClick={() => onFileRemove(item.id)}
-                  className={`p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                  className={`min-w-[36px] min-h-[36px] p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center justify-center ${
                     isDark ? "hover:bg-red-500/20 text-red-300" : "hover:bg-red-100 text-red-600"
                   }`}
                   title="Remove file"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4 md:w-3.5 md:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -380,6 +319,112 @@ export function FileUploadCard({
           </div>
         </div>
       )}
+    </>
+  );
+
+  // Mobile: Render as Bottom Sheet Drawer
+  if (isMobile) {
+    return (
+      <MobileDrawer
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Attach & Upload Files"
+        subtitle="Files are read locally for AI document analysis"
+        headerIcon={
+          <div
+            style={{
+              backgroundColor: `${accentColor}18`,
+              borderColor: `${accentColor}35`,
+              color: accentColor,
+            }}
+            className="w-9 h-9 rounded-xl flex items-center justify-center border"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.8"
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+              />
+            </svg>
+          </div>
+        }
+        isDark={isDark}
+        accentColor={accentColor}
+      >
+        {uploadZoneAndList}
+      </MobileDrawer>
+    );
+  }
+
+  if (!coords) return null;
+
+  return createPortal(
+    <div
+      ref={cardRef}
+      style={{
+        position: "fixed",
+        top: `${coords.top}px`,
+        left: `${coords.left}px`,
+        width: `${coords.width}px`,
+        transform: "translateY(-100%)",
+        transformOrigin: "bottom left",
+        zIndex: 999999,
+        borderColor: isDark ? `${accentColor}40` : undefined,
+        boxShadow: isDark
+          ? `0 24px 60px rgba(0,0,0,0.85), 0 0 30px ${accentColor}25`
+          : undefined,
+      }}
+      className={`rounded-2xl overflow-hidden shadow-2xl border origin-bottom-left animate-in fade-in-0 zoom-in-95 duration-200 ease-out ${
+        isDark
+          ? "bg-[#130b24]/95 text-white backdrop-blur-2xl"
+          : "bg-white/95 border-purple-200 text-purple-950 shadow-[0_24px_60px_rgba(85,45,145,0.2)] backdrop-blur-2xl"
+      }`}
+    >
+      {/* 1. Header */}
+      <div
+        className={`flex items-center justify-between p-4 border-b ${
+          isDark ? "border-purple-500/20 bg-purple-950/25" : "border-purple-100 bg-purple-50/40"
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <div
+            style={{
+              backgroundColor: `${accentColor}18`,
+              borderColor: `${accentColor}35`,
+              color: accentColor,
+            }}
+            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-all duration-300"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.8"
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+              />
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold">Attach & Upload Files</h3>
+            <p className="text-[11px] opacity-70">Files are read locally for AI document analysis</p>
+          </div>
+        </div>
+
+        {/* Close Button */}
+        <button
+          type="button"
+          onClick={onClose}
+          className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+            isDark ? "hover:bg-white/10 text-purple-300" : "hover:bg-purple-100 text-purple-700"
+          }`}
+          title="Close upload card"
+        >
+          <XIcon size={16} duration={0.6} />
+        </button>
+      </div>
+
+      {uploadZoneAndList}
     </div>,
     document.body
   );

@@ -6,11 +6,13 @@ import { EllipsisVerticalIcon } from "@animateicons/react/lucide";
 interface ClearHistoryDropdownProps {
   onClearAll: () => void;
   isDark: boolean;
+  accentColor?: string;
 }
 
 export function ClearHistoryDropdown({
   onClearAll,
   isDark,
+  accentColor = "#a855f7",
 }: ClearHistoryDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -54,27 +56,36 @@ export function ClearHistoryDropdown({
         onClick={() => setIsOpen((prev) => !prev)}
         onMouseEnter={() => iconRef.current?.startAnimation()}
         onMouseLeave={() => iconRef.current?.stopAnimation()}
+        style={isOpen ? { backgroundColor: `${accentColor}28` } : undefined}
         className={`p-1 rounded-md transition-all duration-200 cursor-pointer flex items-center justify-center ${
           isDark
-            ? "hover:bg-purple-900/40 text-purple-300 hover:text-white"
+            ? "hover:bg-white/10 text-zinc-300 hover:text-white"
             : "hover:bg-purple-100 text-purple-700 hover:text-purple-950"
-        } ${isOpen ? (isDark ? "bg-purple-900/50 text-white" : "bg-purple-100 text-purple-950") : ""}`}
+        }`}
         title="Session options"
       >
         <EllipsisVerticalIcon
           ref={iconRef}
           size={14}
           duration={1}
-          color={isDark ? "#a78bfa" : "#7c3aed"}
+          color={accentColor}
         />
       </button>
 
       {/* Downward Small Dropdown Popover */}
       {isOpen && (
         <div
+          style={
+            isDark
+              ? {
+                  borderColor: `${accentColor}45`,
+                  boxShadow: `0 16px 40px rgba(0,0,0,0.85), 0 0 20px ${accentColor}18`,
+                }
+              : undefined
+          }
           className={`absolute right-0 top-full mt-1 w-44 rounded-xl p-1 shadow-2xl border origin-top-right animate-in fade-in-0 zoom-in-95 duration-150 z-50 ${
             isDark
-              ? "bg-[#130b24]/95 border-purple-500/35 text-white shadow-[0_16px_40px_rgba(0,0,0,0.85)] backdrop-blur-2xl"
+              ? "bg-[#0d1018]/95 text-white backdrop-blur-2xl"
               : "bg-white/95 border-purple-200 text-purple-950 shadow-[0_16px_40px_rgba(85,45,145,0.2)] backdrop-blur-2xl"
           }`}
         >

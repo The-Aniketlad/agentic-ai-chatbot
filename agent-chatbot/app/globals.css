@@ -35,7 +35,7 @@ html.light #app-root {
 html.dark,
 html.dark body,
 html.dark #app-root {
-  background-color: #0b0714 !important;
+  background-color: color-mix(in srgb, var(--astra-accent, #a855f7) 4%, #08090f) !important;
   background-image: none !important;
   color: #ede8f5 !important;
 }
@@ -59,11 +59,11 @@ textarea::placeholder {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(159, 74, 201, 0.25);
+  background: rgba(var(--astra-accent-rgb, 159, 74, 201), 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(159, 74, 201, 0.5);
+  background: rgba(var(--astra-accent-rgb, 159, 74, 201), 0.55);
 }
 
 /* Hide scrollbar while preserving scroll functionality */
@@ -190,7 +190,6 @@ textarea::placeholder {
     inset -1px 0 0 rgba(255, 255, 255, 0.8),
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     inset 0 0 24px rgba(255, 255, 255, 0.6);
-  position: relative;
   overflow: hidden;
 }
 
@@ -236,7 +235,6 @@ textarea::placeholder {
     inset -1px 0 0 rgba(255, 255, 255, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.15),
     inset 0 0 24px rgba(159, 74, 201, 0.06);
-  position: relative;
   overflow: hidden;
 }
 
@@ -322,7 +320,7 @@ html.light .glass-card-theme::after {
 }
 
 html.dark .glass-card-theme {
-  background: rgba(20, 14, 36, 0.85);
+  background: color-mix(in srgb, var(--astra-accent, #a855f7) 7%, rgba(12, 14, 22, 0.88));
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(var(--astra-accent-rgb, 168, 85, 247), 0.35) !important;
@@ -351,7 +349,6 @@ html.light .sidebar-glass-theme {
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     inset 0 0 24px rgba(255, 255, 255, 0.6);
   color: #251b36;
-  position: relative;
   overflow: hidden;
 }
 
@@ -388,17 +385,16 @@ html.light .sidebar-glass-theme::after {
 }
 
 html.dark .sidebar-glass-theme {
-  background: rgba(20, 13, 38, 0.88);
+  background: color-mix(in srgb, var(--astra-accent, #a855f7) 10%, rgba(12, 14, 22, 0.92));
   backdrop-filter: blur(28px) saturate(160%);
   -webkit-backdrop-filter: blur(28px) saturate(160%);
-  border-right: 1px solid rgba(255, 255, 255, 0.15);
+  border-right: 1px solid rgba(var(--astra-accent-rgb, 168, 85, 247), 0.28);
   box-shadow: 
     8px 0 32px rgba(0, 0, 0, 0.55),
-    inset -1px 0 0 rgba(255, 255, 255, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    inset 0 0 24px rgba(159, 74, 201, 0.06);
-  color: #e5dff0;
-  position: relative;
+    inset -1px 0 0 rgba(var(--astra-accent-rgb, 168, 85, 247), 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 24px rgba(var(--astra-accent-rgb, 168, 85, 247), 0.08);
+  color: #e5e7eb;
   overflow: hidden;
 }
 
@@ -442,7 +438,7 @@ html.dark .dark-only { display: inline-flex !important; }
 
 /* Orb Glow & Auras */
 html.light .orb-ambient-glow {
-  background: radial-gradient(circle, #845fe2 0%, #dec9ff 65%, transparent 100%) !important;
+  background: radial-gradient(circle, var(--astra-accent, #845fe2) 0%, rgba(var(--astra-accent-rgb, 132, 95, 226), 0.35) 65%, transparent 100%) !important;
 }
 html.dark .orb-ambient-glow {
   background: radial-gradient(circle, var(--astra-accent) 0%, rgba(var(--astra-accent-rgb, 159, 74, 201), 0.5) 50%, transparent 80%) !important;
@@ -455,7 +451,7 @@ html.light .aura-blob-2 { background-color: rgba(216, 180, 254, 0.25) !important
 html.dark .aura-blob-2 { background-color: rgba(var(--astra-accent-rgb, 126, 76, 201), 0.25) !important; }
 
 html.light .aura-blob-3 { background-color: rgba(255, 255, 255, 0.15) !important; opacity: 0.2 !important; }
-html.dark .aura-blob-3 { background-image: linear-gradient(to right, rgba(147, 51, 234, 0.1), rgba(192, 38, 211, 0.1), rgba(79, 70, 229, 0.1)) !important; opacity: 0.3 !important; }
+html.dark .aura-blob-3 { background-image: radial-gradient(circle, rgba(var(--astra-accent-rgb, 168, 85, 247), 0.14), transparent 70%) !important; opacity: 0.3 !important; }
 
 html.light .card-description {
   color: #2e1d45 !important;
@@ -736,6 +732,32 @@ html.light .feature-icon-cyan {
 @keyframes shimmer {
   100% {
     transform: translateX(100%);
+  }
+}
+
+/* ========================================================
+   Mobile Web UX Helpers (Safe Area & Touch Ergonomics)
+   ======================================================== */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+@media (max-width: 767px) {
+  html,
+  body {
+    height: 100dvh;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
   }
 }
 

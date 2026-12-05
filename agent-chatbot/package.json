@@ -11,6 +11,8 @@
   "dependencies": {
     "@animateicons/react": "^0.13.0",
     "@bible-strong/avatar-react": "^0.1.0",
+    "@thesvg/react": "^4.1.1",
+    "@thesvg/ui-react": "^5.0.0",
     "@types/pdf-parse": "^1.1.5",
     "next": "^16.4.6",
     "openai": "^7.33.0",

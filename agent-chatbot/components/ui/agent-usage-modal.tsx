@@ -147,6 +147,7 @@ export const DEFAULT_TELEMETRY: AgentTelemetryData = {
 interface AgentUsageModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onBack?: () => void;
   isDark: boolean;
   accentColor?: string;
   telemetryData?: AgentTelemetryData;
@@ -158,6 +159,7 @@ interface AgentUsageModalProps {
 export function AgentUsageModal({
   isOpen,
   onClose,
+  onBack,
   isDark,
   accentColor = "#a855f7",
   telemetryData = DEFAULT_TELEMETRY,
@@ -225,7 +227,9 @@ export function AgentUsageModal({
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        onClose();
+        e.stopImmediatePropagation();
+        if (onBack) onBack();
+        else onClose();
       }
     }
     if (isOpen) {
@@ -234,7 +238,7 @@ export function AgentUsageModal({
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onBack, onClose]);
 
   if (!mounted || !isOpen) return null;
 
@@ -281,9 +285,9 @@ export function AgentUsageModal({
   const displayCostSaved = (displayTotalUsed * 0.000002).toFixed(3); // ~$2 per 1M tokens average
 
   return createPortal(
-    <div className="fixed inset-0 z-[999999] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-md animate-in fade-in-0 duration-200">
+    <div className="fixed inset-0 z-[999999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md animate-in fade-in-0 duration-200">
       {/* Click outside backdrop */}
-      <div className="fixed inset-0" onClick={onClose} />
+      <div className="fixed inset-0" onClick={() => (onBack ? onBack() : onClose())} />
 
       {/* Main Modal Card */}
       <div
@@ -293,7 +297,7 @@ export function AgentUsageModal({
             ? `0 24px 70px rgba(0,0,0,0.9), 0 0 35px ${accentColor}25`
             : undefined,
         }}
-        className={`relative w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl border transition-all duration-200 animate-in zoom-in-95 fade-in-0 flex flex-col max-h-[90vh] ${
+        className={`relative w-full sm:max-w-2xl rounded-t-[26px] sm:rounded-2xl overflow-hidden shadow-2xl border-t border-x sm:border transition-all duration-200 animate-in slide-in-from-bottom sm:zoom-in-95 fade-in-0 flex flex-col max-h-[85dvh] sm:max-h-[90dvh] pb-safe ${
           isDark
             ? "bg-[#130b24]/95 text-white backdrop-blur-2xl"
             : "bg-white/95 border-purple-200 text-purple-950 shadow-[0_24px_70px_rgba(85,45,145,0.2)] backdrop-blur-2xl"
@@ -315,52 +319,72 @@ export function AgentUsageModal({
           }}
         />
 
+        {/* Mobile bottom-sheet drag indicator */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+          <div className={`w-10 h-1 rounded-full ${isDark ? "bg-purple-400/30" : "bg-purple-300"}`} />
+        </div>
+
         {/* 1. Header */}
         <div
-          className={`relative flex items-center justify-between p-4 md:p-5 border-b shrink-0 ${
+          className={`relative flex items-start sm:items-center justify-between gap-2 px-4 py-3.5 sm:p-5 border-b shrink-0 ${
             isDark ? "border-purple-500/20 bg-purple-950/30" : "border-purple-100 bg-purple-50/50"
           }`}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl border border-purple-500/25 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 transition flex items-center justify-center shrink-0 cursor-pointer"
+                title="Back to Account & Settings"
+                aria-label="Back to Account & Settings"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+            )}
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border transition-all duration-300"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm border transition-all duration-300"
               style={{
                 backgroundColor: `${accentColor}18`,
                 borderColor: `${accentColor}35`,
                 boxShadow: `0 0 12px ${accentColor}25`,
               }}
             >
-              <svg className="w-5 h-5" style={{ color: accentColor }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" style={{ color: accentColor }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold leading-tight">AI Agent Token Usage</h3>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h3 className="text-[15px] sm:text-lg font-bold leading-tight truncate">
+                  AI Agent Token Usage
+                </h3>
                 <span
                   style={{
                     backgroundColor: `${statusColor}18`,
                     borderColor: `${statusColor}40`,
                     color: statusColor,
                   }}
-                  className="text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold"
+                  className="inline-flex items-center whitespace-nowrap shrink-0 text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold leading-none"
                 >
                   {remainingPercentage}% Available
                 </span>
               </div>
-              <p className="text-xs opacity-70 mt-0.5">
-                Real-time telemetry • Daily quota resets at 00:00 UTC
+              <p className="text-[11px] sm:text-xs opacity-70 mt-1 truncate">
+                Real-time telemetry • Daily reset at 00:00 UTC
               </p>
             </div>
           </div>
 
           {/* Header Action Controls */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleManualRefresh}
               disabled={isRefreshing}
-              className={`h-8 px-2.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer border text-xs font-medium ${
+              className={`w-8 h-8 sm:w-auto sm:px-2.5 rounded-xl sm:rounded-lg flex items-center justify-center sm:gap-1.5 transition-all cursor-pointer border text-xs font-medium shrink-0 ${
                 isRefreshing
                   ? "opacity-80 bg-purple-500/20 border-purple-500/40 text-purple-200 pointer-events-none"
                   : isDark
@@ -368,6 +392,7 @@ export function AgentUsageModal({
                   : "bg-purple-100/70 hover:bg-purple-200/80 border-purple-200 text-purple-800"
               }`}
               title="Sync Real-Time Quota Telemetry (Bypasses Cache)"
+              aria-label="Refresh Telemetry"
             >
               <RefreshCcwIcon
                 ref={headerRefreshIconRef}
@@ -384,10 +409,11 @@ export function AgentUsageModal({
             <button
               type="button"
               onClick={onClose}
-              className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+              className={`w-8 h-8 rounded-xl sm:rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                 isDark ? "hover:bg-white/10 text-purple-300" : "hover:bg-purple-100 text-purple-700"
               }`}
               title="Close (Esc)"
+              aria-label="Close"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -427,10 +453,7 @@ export function AgentUsageModal({
                 {onOpenApiKeys && (
                   <button
                     type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenApiKeys();
-                    }}
+                    onClick={onOpenApiKeys}
                     className="mt-2 text-xs font-bold underline underline-offset-2 flex items-center gap-1 hover:opacity-80 cursor-pointer"
                   >
                     <span>Connect Free Custom API Key</span>
@@ -459,7 +482,7 @@ export function AgentUsageModal({
             }`}
           >
             {/* Radial Progress Ring (inspired by Part 2/Progress Ring/Ring.tsx) */}
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3.5 sm:gap-4 w-full sm:w-auto">
               <div className="relative flex items-center justify-center shrink-0" style={{ width: ringSize, height: ringSize }}>
                 <svg className="-rotate-90 transform" width={ringSize} height={ringSize}>
                   {/* Track Circle */}
@@ -500,18 +523,20 @@ export function AgentUsageModal({
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-semibold opacity-60 uppercase tracking-wider">Remaining Token Quota</span>
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-semibold opacity-60 uppercase tracking-wider whitespace-nowrap">
+                    Remaining Token Quota
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold whitespace-nowrap shrink-0">
                     Real-Time Active
                   </span>
                 </div>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 mt-1">
                   <span className="text-lg sm:text-xl font-bold font-mono">{remainingTokens.toLocaleString()}</span>
-                  <span className="text-xs opacity-50">/ {quota.toLocaleString()} Tokens Left</span>
+                  <span className="text-xs opacity-50 whitespace-nowrap">/ {quota.toLocaleString()} Tokens Left</span>
                 </div>
-                <p className="text-[11px] opacity-70 mt-1">
+                <p className="text-[11px] opacity-70 mt-1 leading-snug">
                   {totalUsed === 0
                     ? `100% full quota available • 0 tokens consumed today (${telemetryData.lastResetDate || "Active"})`
                     : `${totalUsed.toLocaleString()} tokens used today • ${remainingTokens.toLocaleString()} tokens remaining`}
@@ -530,7 +555,7 @@ export function AgentUsageModal({
                   onClick={handleManualRefresh}
                   disabled={isRefreshing}
                   title="Query live token usage directly from AI providers & bypass cache"
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-mono font-medium transition-all duration-200 cursor-pointer border select-none ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-lg text-[10px] font-mono font-medium transition-all duration-200 cursor-pointer border select-none shrink-0 ${
                     isRefreshing
                       ? "opacity-80 bg-purple-500/20 border-purple-500/40 text-purple-200 pointer-events-none"
                       : isDark
@@ -549,7 +574,7 @@ export function AgentUsageModal({
               </div>
 
               <div
-                className={`inline-flex items-center p-1 rounded-xl border text-xs font-medium select-none ${
+                className={`grid grid-cols-6 sm:inline-flex items-center p-1 rounded-xl border text-xs font-medium select-none w-full sm:w-auto gap-0.5 ${
                   isDark ? "bg-black/30 border-white/10" : "bg-white border-purple-200"
                 }`}
               >
@@ -569,7 +594,7 @@ export function AgentUsageModal({
                             }
                           : undefined
                       }
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase transition-all cursor-pointer ${
+                      className={`px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-mono uppercase transition-all cursor-pointer text-center ${
                         isActive
                           ? "font-bold"
                           : isDark
@@ -811,37 +836,39 @@ export function AgentUsageModal({
 
         {/* 3. Footer Action Controls */}
         <div
-          className={`px-5 py-3.5 border-t flex items-center justify-between text-xs shrink-0 ${
+          className={`px-4 sm:px-5 py-3 sm:py-3.5 border-t flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 text-xs shrink-0 ${
             isDark ? "border-purple-500/20 bg-purple-950/30" : "border-purple-100 bg-purple-50/50"
           }`}
         >
           {/* Reset Telemetry */}
           {resetConfirm ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between sm:justify-start gap-2">
               <span className="text-[11px] text-red-400 font-medium">Reset all local counts?</span>
-              <button
-                type="button"
-                onClick={() => {
-                  onResetTelemetry?.();
-                  setResetConfirm(false);
-                }}
-                className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition cursor-pointer text-xs"
-              >
-                Confirm
-              </button>
-              <button
-                type="button"
-                onClick={() => setResetConfirm(false)}
-                className="px-2 py-1 text-xs opacity-60 hover:opacity-100 transition cursor-pointer"
-              >
-                Cancel
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetTelemetry?.();
+                    setResetConfirm(false);
+                  }}
+                  className="px-2.5 py-1.5 sm:py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition cursor-pointer text-xs"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetConfirm(false)}
+                  className="px-2 py-1.5 sm:py-1 text-xs opacity-60 hover:opacity-100 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           ) : (
             <button
               type="button"
               onClick={() => setResetConfirm(true)}
-              className={`px-3 py-1.5 rounded-xl font-medium transition cursor-pointer text-xs ${
+              className={`px-3 py-2 sm:py-1.5 rounded-xl font-medium transition cursor-pointer text-xs text-center sm:text-left ${
                 isDark
                   ? "hover:bg-red-500/20 text-red-300 border border-transparent hover:border-red-500/30"
                   : "hover:bg-red-100 text-red-600 border border-transparent"
@@ -852,34 +879,31 @@ export function AgentUsageModal({
             </button>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             {onOpenApiKeys && (
               <button
                 type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenApiKeys();
-                }}
-                className={`px-3.5 py-1.5 rounded-xl font-medium transition cursor-pointer border ${
+                onClick={onOpenApiKeys}
+                className={`flex-1 sm:flex-initial px-3.5 py-2 sm:py-1.5 rounded-xl font-medium transition cursor-pointer border whitespace-nowrap ${
                   isDark
                     ? "bg-white/5 hover:bg-white/10 text-purple-200 border-purple-500/20"
                     : "bg-white hover:bg-purple-50 text-purple-900 border-purple-200"
                 }`}
               >
-                Custom API Keys (BYOK)
+                Custom API Keys
               </button>
             )}
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => (onBack ? onBack() : onClose())}
               style={{
                 background: `linear-gradient(135deg, ${accentColor}, ${accentColor}dd)`,
                 boxShadow: `0 6px 20px ${accentColor}45`,
               }}
-              className="px-4 py-1.5 rounded-xl font-bold text-white transition-all cursor-pointer hover:scale-[1.02] active:scale-98"
+              className="flex-1 sm:flex-initial px-4 py-2 sm:py-1.5 rounded-xl font-bold text-white transition-all cursor-pointer hover:scale-[1.02] active:scale-98 whitespace-nowrap"
             >
-              Close
+              {onBack ? "Done" : "Close"}
             </button>
           </div>
         </div>
