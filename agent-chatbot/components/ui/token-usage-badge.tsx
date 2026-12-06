@@ -47,14 +47,18 @@ export function TokenUsageBadge({
       type="button"
       onClick={onClick}
       title={`AI Token Quota: ${remainingTokens.toLocaleString()} / ${dailyQuota.toLocaleString()} tokens remaining (${clamped}% available). ${totalTokensUsed.toLocaleString()} tokens used. Click to view agent telemetry.`}
-      className={`group relative inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border transition-all duration-200 cursor-pointer select-none ${
+      className={`group relative inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border backdrop-blur-md transition-all duration-200 cursor-pointer select-none ${
         isDark
-          ? "bg-zinc-900/60 hover:bg-zinc-800/80 border-white/10 hover:border-white/20 text-zinc-300 hover:text-white"
+          ? "hover:brightness-110 border-white/20 text-zinc-100 hover:text-white"
           : "bg-white/80 hover:bg-white border-purple-200 hover:border-purple-300 text-purple-950 shadow-xs"
       } ${className}`}
       style={{
+        background: isDark
+          ? "linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 45%, rgba(24, 26, 24, 0.92) 100%), #181A18"
+          : undefined,
+        borderColor: isDark ? "rgba(255, 255, 255, 0.14)" : undefined,
         boxShadow: isDark
-          ? `0 0 10px ${statusColor}18`
+          ? `0 6px 18px rgba(0, 0, 0, 0.4), 0 0 10px ${statusColor}1a, inset 0 1px 0 rgba(255, 255, 255, 0.24)`
           : undefined,
       }}
     >

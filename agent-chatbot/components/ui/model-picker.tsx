@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDownIcon, type ChevronDownIconHandle } from "@animateicons/react/lucide";
-import { Openai, Ollama, Openrouter, Deepseek } from "@thesvg/react";
+import { Openai, Ollama, Openrouter, Deepseek, Groq } from "@thesvg/react";
 import { FallbackModelGlassIcon } from "@thesvg/ui-react";
 import { MobileDrawer, useIsMobile } from "./mobile-drawer";
 
@@ -24,17 +24,9 @@ export type ProviderOption = {
   models: ModelOption[];
 };
 
-// 1. Official Groq Icon (Orange-red flame mark)
+// 1. Official Groq Icon (@thesvg/react)
 export function GroqIcon({ className = "w-4 h-4" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="32" height="32" rx="8" fill="#F55036" fillOpacity="0.18" />
-      <path
-        d="M21 16.5C21 19.5 18.5 22 15.5 22C12.5 22 10 19.5 10 16.5C10 13.5 12.5 11 15.5 11C17.2 11 18.8 11.8 19.8 13L17.5 14.8C17 14 16.3 13.5 15.5 13.5C13.8 13.5 12.5 14.8 12.5 16.5C12.5 18.2 13.8 19.5 15.5 19.5C17 19.5 18.2 18.5 18.5 17.2H15.5V15H21V16.5Z"
-        fill="#F55036"
-      />
-    </svg>
-  );
+  return <Groq className={`${className} rounded-[4px]`} />;
 }
 
 // 2. Official OpenRouter Icon (@thesvg/react)
@@ -661,10 +653,17 @@ export function ModelPicker({
         }}
         style={
           selectedProvider !== "custom"
-            ? {
-                borderColor: `${accentColor}40`,
-                backgroundColor: isDark ? `${accentColor}18` : undefined,
-              }
+            ? isDark
+              ? {
+                  borderColor: "rgba(255, 255, 255, 0.14)",
+                  background:
+                    "linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 45%, rgba(24, 26, 24, 0.92) 100%), #181A18",
+                  boxShadow:
+                    "0 6px 18px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.24)",
+                }
+              : {
+                  borderColor: `${accentColor}40`,
+                }
             : undefined
         }
         className={`inline-flex items-center gap-1.5 min-h-[34px] md:min-h-0 md:h-7 px-2.5 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer select-none border ${
@@ -834,10 +833,20 @@ export function MobileModelDropdown({
           if (!isOpen) updateCoords();
           setIsOpen((prev) => !prev);
         }}
-        style={{
-          borderColor: `${accentColor}40`,
-          backgroundColor: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(255, 255, 255, 0.72)",
-        }}
+        style={
+          isDark
+            ? {
+                borderColor: "rgba(255, 255, 255, 0.14)",
+                background:
+                  "linear-gradient(155deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 45%, rgba(24, 26, 24, 0.92) 100%), #181A18",
+                boxShadow:
+                  "0 6px 18px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.24)",
+              }
+            : {
+                borderColor: `${accentColor}40`,
+                backgroundColor: "rgba(255, 255, 255, 0.72)",
+              }
+        }
         className={`md:hidden inline-flex items-center gap-2 min-h-[38px] px-3 rounded-xl border backdrop-blur-md text-xs font-semibold transition-all cursor-pointer select-none shadow-sm max-w-[175px] ${
           isDark ? "text-zinc-100 hover:bg-white/10" : "text-slate-900 hover:bg-white"
         }`}

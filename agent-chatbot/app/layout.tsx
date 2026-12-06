@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                     document.documentElement.style.backgroundColor = '#845fe2';
                     document.documentElement.style.backgroundImage = 'linear-gradient(315deg, #845fe2 0%, #dec9ff 100%)';
                   } else {
-                    document.documentElement.style.backgroundColor = '#0b0714';
+                    document.documentElement.style.backgroundColor = '#1C1C26';
                     document.documentElement.style.backgroundImage = 'none';
                   }
                 } catch(e) {}

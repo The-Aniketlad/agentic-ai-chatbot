@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from "react";
-import FluidOrb from "@/components/ui/fluid-orb";
+import { GlassOrb } from "@/components/ui/orb";
 import {
   BotIcon,
   UsersIcon,
@@ -20,6 +20,7 @@ import {
   EllipsisVerticalIcon,
   EyeIcon,
 } from "@animateicons/react/lucide";
+import { Bot } from "@/components/animate-ui/icons/bot";
 import {
   PanelLeftOpenGlassIcon,
   PanelLeftCloseGlassIcon,
@@ -1012,7 +1013,7 @@ export default function Home() {
     } else {
       document.documentElement.classList.add("dark");
       document.documentElement.classList.remove("light");
-      document.documentElement.style.backgroundColor = "#0b0714";
+      document.documentElement.style.backgroundColor = "#1C1C26";
       document.documentElement.style.backgroundImage = "none";
     }
   }
@@ -1811,10 +1812,10 @@ export default function Home() {
                     }}
                   />
 
-                  <FluidOrb
+                  <GlassOrb
                     size={isMobile ? 96 : 140}
                     color={accentColor}
-                    className="shadow-xl shadow-purple-950/25"
+                    className="shadow-xl"
                   />
                 </div>
 
@@ -2063,7 +2064,10 @@ export default function Home() {
                     }
                     className={`inline-flex items-center gap-1.5 h-8 sm:h-7 px-3.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 shadow-xs hover:scale-105 active:scale-95 ${chipGlass} hover:border-amber-400/50 hover:bg-amber-500/10`}
                   >
-                    <AnnotationGlassIcon size={15} className="text-amber-400 shrink-0" />
+                    <AnnotationGlassIcon
+                      size={15}
+                      className={`shrink-0 ${isDark ? "text-amber-400" : ""}`}
+                    />
                     <span>Summarize</span>
                   </button>
                 </div>
@@ -2175,7 +2179,12 @@ export default function Home() {
                     {/* Active Agent Badge */}
                     {msg.role === "assistant" && msg.agentTitle && (
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold mb-1.5 ml-1" style={{ color: accentColor }}>
-                        <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: accentColor }} />
+                        <Bot
+                          animateOnHover
+                          animate={isLoading && idx === messages.length - 1}
+                          size={15}
+                          color={accentColor}
+                        />
                         <span>{msg.agentTitle}</span>
                       </div>
                     )}
@@ -2213,7 +2222,7 @@ export default function Home() {
                             ? "text-white rounded-br-sm whitespace-pre-wrap"
                             : `${
                                 isDark
-                                  ? "bg-[#140e24]/80 border-purple-500/20 text-[#ede8f5]"
+                                  ? "bg-gradient-to-br from-white/[0.10] via-white/[0.045] to-[#1a1c20]/85 border-white/15 text-[#f4f4f6] shadow-[0_10px_28px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.2)]"
                                   : "bg-white/80 border-purple-200/80 text-[#251b36]"
                               } border backdrop-blur-md rounded-bl-sm shadow-md`
                         }`}
